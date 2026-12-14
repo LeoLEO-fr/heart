@@ -185,7 +185,7 @@ pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: 
     right(
         ui,
         r.right_top() + vec2(0., 10.),
-        format!("{:.*} {}", decimals, *value, unit),
+        number(format!("{:.*} {}", decimals, *value, unit)),
         13.5,
         TEAL,
     );

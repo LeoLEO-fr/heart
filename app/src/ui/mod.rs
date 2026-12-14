@@ -1,3 +1,4 @@
+use crate::locale::{number, tr};
 use crate::{
     camera::{Camera, Pose, screen},
     renderer::{Draw, Frame, Gpu},
@@ -64,14 +65,15 @@ impl Atlas {
             && std::env::var_os("PULSE_CPU").is_none();
         let gpu = Gpu::new(d, format, &anatomy, blood.clone(), compute);
         let backend = format!(
-            "{:?}  /  {} tracers",
+            "{:?}  /  {}  ·  {}",
             adapter.get_info().backend,
+            tr("tracers"),
             if !compute {
-                "CPU"
+                tr("CPU")
             } else if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-                "software compute"
+                tr("software compute")
             } else {
-                "GPU"
+                tr("GPU")
             }
         );
         let mut style = Style {

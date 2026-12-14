@@ -129,7 +129,7 @@ impl Atlas {
                 if button(
                     ui,
                     box_at(r.right_top() + vec2(-115., 18.), 98., 30.),
-                    "Exit   [F]",
+                    tr("Exit   [F]"),
                     false,
                 ) {
                     self.presentation = false
@@ -138,9 +138,13 @@ impl Atlas {
             }
             if self.mode != 2 {
                 let mut x = 20.;
-                for (i, (s, w)) in [("Combined", 94.), ("Systemic", 86.), ("Pulmonary", 96.)]
-                    .into_iter()
-                    .enumerate()
+                for (i, (s, w)) in [
+                    (tr("Combined"), 94.),
+                    (tr("Systemic"), 86.),
+                    (tr("Pulmonary"), 96.),
+                ]
+                .into_iter()
+                .enumerate()
                 {
                     if button(
                         ui,
@@ -163,7 +167,7 @@ impl Atlas {
                     && button(
                         ui,
                         box_at(r.min + vec2(x, 18.), 76., 32.),
-                        "Isolate",
+                        tr("Isolate"),
                         self.isolate,
                     )
                 {
@@ -173,9 +177,9 @@ impl Atlas {
                     ui,
                     box_at(r.right_top() + vec2(-145., 18.), 125., 32.),
                     if self.following {
-                        "Stop following"
+                        tr("Stop following")
                     } else {
-                        "Follow flow  →"
+                        tr("Follow flow  →")
                     },
                     self.following,
                 ) {
@@ -191,14 +195,14 @@ impl Atlas {
                 left(
                     ui,
                     r.min + vec2(23., 30.),
-                    &self.anatomy.parts[self.selected].name,
+                    tr(&self.anatomy.parts[self.selected].name),
                     19.,
                     WHITE,
                 );
                 left(
                     ui,
                     r.min + vec2(23., 55.),
-                    "Longitudinal cutaway   /   Relative cell scale",
+                    tr("Longitudinal cutaway   /   Relative cell scale"),
                     13.,
                     SUB,
                 );
@@ -206,10 +210,15 @@ impl Atlas {
                     ui,
                     r.right_top() + vec2(-25., 31.),
                     format!(
-                        "Flow   {:.2}× aortic reference",
-                        simulation::blood::profile(&self.anatomy.parts[self.selected]).0 / 29.
-                            * self.sim.params.velocity()
-                            / simulation::Params::default().velocity()
+                        "{}   {}× {}",
+                        tr("Flow"),
+                        number(format!(
+                            "{:.2}",
+                            simulation::blood::profile(&self.anatomy.parts[self.selected]).0 / 29.
+                                * self.sim.params.velocity()
+                                / simulation::Params::default().velocity()
+                        )),
+                        tr("aortic reference")
                     ),
                     15.,
                     TEAL,
@@ -222,16 +231,16 @@ impl Atlas {
                 left(
                     ui,
                     pt + vec2(17., 0.),
-                    &self.anatomy.parts[self.selected].name,
+                    tr(&self.anatomy.parts[self.selected].name),
                     14.,
                     WHITE,
                 );
             }
             for (i, (name, tip)) in [
-                ("plus", "Zoom in"),
-                ("minus", "Zoom out"),
-                ("target", "Recenter"),
-                ("labels", "Toggle labels"),
+                ("plus", tr("Zoom in")),
+                ("minus", tr("Zoom out")),
+                ("target", tr("Recenter")),
+                ("labels", tr("Toggle labels")),
             ]
             .into_iter()
             .enumerate()
@@ -271,9 +280,9 @@ impl Atlas {
             let mut x = 23.;
             if self.mode == 0 {
                 for (s, w, d) in [
-                    ("Full body", 80., 310.),
-                    ("Thorax", 72., 62.),
-                    ("Heart", 66., 29.),
+                    (tr("Full body"), 80., 310.),
+                    (tr("Thorax"), 72., 62.),
+                    (tr("Heart"), 66., 29.),
                 ] {
                     if button(
                         ui,
@@ -292,7 +301,7 @@ impl Atlas {
                 left(
                     ui,
                     r.left_bottom() + vec2(x, -34.),
-                    "Red blood cells    /    Vessel wall",
+                    tr("Red blood cells    /    Vessel wall"),
                     14.,
                     SUB,
                 );
@@ -307,22 +316,25 @@ impl Atlas {
                     }
                 }
             }
-            for (s, c, dx) in [("Oxygen-rich", RED, 252.), ("Oxygen-poor", BLUE, 130.)] {
+            for (s, c, dx) in [
+                (tr("Oxygen-rich"), RED, 294.),
+                (tr("Oxygen-poor"), BLUE, 150.),
+            ] {
                 let p = r.right_bottom() - vec2(dx, 34.);
                 ui.painter().circle_filled(p, 4., c);
                 left(ui, p + vec2(11., 0.), s, 13., WHITE);
             }
-            if r.width() > 860. && self.mode == 0 {
+            if r.width() > 940. && self.mode == 0 {
                 tile(
                     ui,
-                    Rect::from_center_size(r.center_bottom() - vec2(0., 34.), vec2(305., 28.)),
+                    Rect::from_center_size(r.center_bottom() - vec2(0., 34.), vec2(322., 28.)),
                     Color32::from_rgba_unmultiplied(10, 18, 31, 208),
                 );
                 txt(
                     ui,
                     r.center_bottom() - vec2(0., 34.),
                     Align2::CENTER_CENTER,
-                    "Drag to orbit   ·   Right-drag to pan   ·   Scroll to zoom",
+                    tr("Drag to orbit   ·   Right-drag to pan   ·   Scroll to zoom"),
                     12.,
                     SUB,
                 );
@@ -381,7 +393,7 @@ impl Atlas {
                 r.right() - if h > 0.58 { 65. } else { 25. }
             };
             let layout = ui.painter().layout_no_wrap(
-                part.name.clone(),
+                tr(&part.name).to_owned(),
                 FontId::proportional(if r.width() < 830. { 12.5 } else { 14. }),
                 WHITE,
             );

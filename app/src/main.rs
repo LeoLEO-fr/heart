@@ -1,3 +1,5 @@
+mod locale;
+use locale::tr;
 mod camera;
 #[cfg(test)]
 mod capture;
@@ -20,7 +22,7 @@ fn main() -> eframe::Result {
         setup.instance_descriptor.backends = wgpu::Backends::VULKAN.with_env();
     }
     eframe::run_native(
-        "Pulse Atlas  ·  Cardiovascular Simulator",
+        tr("Pulse Atlas  ·  Cardiovascular Simulator"),
         options,
         Box::new(|cc| {
             let state = cc.wgpu_render_state.as_ref().expect("wgpu required");

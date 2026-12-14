@@ -6,6 +6,11 @@ A native, offline educational simulator of pulmonary and systemic circulation. T
 
 ## Launch
 
+The interface opens in Russian. To switch to English, launch with `./pulse-atlas --en` or `cargo run --release --locked -- --en`.
+
+Интерфейс по умолчанию на русском языке. Для запуска на английском добавьте параметр `--en`.
+
+
 The prebuilt **Linux x86-64** executable requires glibc 2.39 or newer, a graphical X11 or Wayland session, libxkbcommon, the Vulkan loader, and a working Vulkan driver. Extract the archive and run `./pulse-atlas`. If needed, use `chmod +x pulse-atlas` first. The app expects an adapter capable of 4× MSAA and a depth attachment. Development and testing used stable Rust 1.100.1. On a system with an older glibc, build locally.
 
 From the workspace root with stable Rust, Cargo, a C linker, and desktop graphics drivers installed, run
