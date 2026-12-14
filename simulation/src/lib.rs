@@ -85,6 +85,14 @@ impl Sim {
         let travel = dt * p.output() / 5.04 / p.diameter.powi(2);
         self.travel += f64::from(travel) * f64::from(pulse) * 4.;
         self.steady += f64::from(travel) * 4.;
+        tracing::trace!(
+            dt,
+            phase = self.beat.phase,
+            travel,
+            pulse,
+            paused = self.paused,
+            "sim tick"
+        );
         [travel, pulse, out / 0.30, inlet / 0.535]
     }
 }

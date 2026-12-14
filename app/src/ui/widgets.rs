@@ -1,4 +1,5 @@
 use super::*;
+use tracing::debug;
 pub fn line(ui: &Ui, a: Pos2, b: Pos2, c: Color32) {
     ui.painter().line_segment([a, b], (1., c));
 }
@@ -166,13 +167,17 @@ pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: 
     let res = res.on_hover_cursor(CursorIcon::ResizeHorizontal);
     let bar = r.shrink2(vec2(5., 0.));
     if let Some(p) = res.interact_pointer_pos() {
-        *value = ((lerp(
+        let next = ((lerp(
             range[0]..=range[1],
             ((p.x - bar.left()) / bar.width()).clamp(0., 1.),
         ) / step)
             .round()
             * step)
             .clamp(range[0], range[1]);
+        if next != *value {
+            debug!(%label, value = next, unit, "parameter changed");
+            *value = next;
+        }
     }
     left(ui, r.left_top() + vec2(0., 10.), label, 13.5, WHITE);
     let decimals = if step >= 1. {

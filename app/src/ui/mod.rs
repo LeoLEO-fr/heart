@@ -8,6 +8,7 @@ use anatomy::{self as an, Id, Kind, v};
 use eframe::{egui::*, egui_wgpu};
 use simulation::{Cell, Sim, blood::Blood};
 use std::{sync::Arc, time::Instant};
+use tracing::{debug, info, warn};
 mod panels;
 mod viewport;
 mod widgets;
@@ -59,7 +60,15 @@ impl Atlas {
         adapter: &wgpu::Adapter,
     ) -> (Self, Gpu) {
         let anatomy = Arc::new(an::Atlas::build());
+        debug!(parts = anatomy.parts.len(), "built procedural anatomy");
         let software = adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+        debug!(
+            backend = ?adapter.get_info().backend,
+            device = %adapter.get_info().name,
+            device_type = ?adapter.get_info().device_type,
+            software,
+            "graphics adapter"
+        );
         let blood = Arc::new(Blood::new(&anatomy));
         let compute = adapter
             .get_downlevel_capabilities()
@@ -79,6 +88,9 @@ impl Atlas {
         } else {
             "GPU"
         };
+        info!(compute, %tracer_backend, "particle tracer backend");
+        let realism = Realism::load(software);
+        debug!(realism = %realism.name(), "graphics quality");
         let mut style = Style {
             visuals: Visuals::dark(),
             ..Default::default()
@@ -123,7 +135,7 @@ impl Atlas {
                 backend: adapter.get_info().backend,
                 tracer_backend,
                 software,
-                realism: Realism::load(software),
+                realism,
                 settings: false,
                 save_failed: false,
                 extra: false,
@@ -162,6 +174,7 @@ impl Atlas {
             self.selected = an::LV
         }
         self.mode = mode;
+        debug!(mode, "view mode changed");
         self.camera.goal = Self::home(mode);
         self.circuit = 0;
         self.isolate = false;
@@ -207,6 +220,7 @@ impl Atlas {
         self.camera.goal = Pose::front(self.structure_center(id), dist);
     }
     fn reset_sim(&mut self) {
+        debug!("simulation reset to defaults");
         self.sim = Sim::default();
         self.reset = true;
         self.following = false;
@@ -214,7 +228,8 @@ impl Atlas {
     }
     pub(crate) fn render(&mut self, ctx: &Context, dt: f32) {
         if ctx.input(|i| i.key_pressed(Key::Space)) {
-            self.sim.paused = !self.sim.paused
+            self.sim.paused = !self.sim.paused;
+            info!(paused = self.sim.paused, "simulation pause toggled");
         }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             self.settings = false;
@@ -239,7 +254,12 @@ impl Atlas {
                         let mut language = crate::locale::current();
                         for (value, label) in crate::locale::Language::CHOICES {
                             if ui.selectable_value(&mut language, value, label).clicked() {
-                                self.save_failed = crate::locale::select(value).is_err();
+                                let saved = crate::locale::select(value);
+                                self.save_failed = saved.is_err();
+                                debug!(?value, "language changed");
+                                if let Err(error) = saved {
+                                    warn!(%error, "language choice not persisted");
+                                }
                                 ctx.send_viewport_cmd(ViewportCommand::Title(
                                     tr("Pulse Atlas  ·  Cardiovascular Simulator").to_owned(),
                                 ));
@@ -255,7 +275,12 @@ impl Atlas {
                                 .selectable_value(&mut self.realism, level, tr(level.name()))
                                 .clicked()
                             {
-                                self.save_failed = level.save().is_err();
+                                let saved = level.save();
+                                self.save_failed = saved.is_err();
+                                debug!(realism = %level.name(), "graphics quality changed");
+                                if let Err(error) = saved {
+                                    warn!(%error, "graphics quality not persisted");
+                                }
                             }
                         }
                     });

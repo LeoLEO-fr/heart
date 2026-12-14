@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pulse Atlas: offline Rust/wgpu/Vulkan/egui educational simulator of circulation. UI defaults to Russian; `--en` switches to English (checked by scanning argv, not an env var). GPL-3.0-only.
+Pulse Atlas: offline Rust/wgpu/Vulkan/egui educational simulator of circulation. UI defaults to Russian; `--en` switches to English (checked by scanning argv, not an env var). `--verbose` logs everything to the terminal via `tracing`; without it only info/warnings show (`RUST_LOG` overrides). GPL-3.0-only.
 
 ## Workspace
 

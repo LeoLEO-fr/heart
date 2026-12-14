@@ -6,7 +6,7 @@ A native, offline educational simulator of pulmonary and systemic circulation. T
 
 ## Launch
 
-On first launch the interface opens in Russian. Click the sliders beside Pause, then choose **Язык → Ελληνικά** or **English**. The app saves your choice. Use `--el` or `--en` to start the current session in Greek or English.
+On first launch the interface opens in Russian. Click the sliders beside Pause, then choose **Язык → Ελληνικά** or **English**. The app saves your choice. Use `--el` or `--en` to start the current session in Greek or English. Add `--verbose` to log everything to the terminal (debug and trace); without it, only normal info and warnings are shown. The standard `RUST_LOG` variable overrides both.
 
 Για ελληνικά, πατήστε το εικονίδιο με τα ρυθμιστικά δίπλα στην παύση και επιλέξτε **Язык → Ελληνικά**. Στην **Τομή καρδιάς**, επιλέξτε μεσαία ή υψηλή ποιότητα γραφικών για το μοντέλο Grab3D.
 

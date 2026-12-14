@@ -9,6 +9,8 @@ license = "GPL-3.0-only"
 [workspace.dependencies]
 glam = "0.30"
 bytemuck = {version="1", features=["derive"]}
+tracing = "0.1"
+tracing-subscriber = {version="0.3", features=["env-filter"]}
 
 [profile.dev]
 debug=0
