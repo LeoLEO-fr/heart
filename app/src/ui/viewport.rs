@@ -130,6 +130,9 @@ impl Atlas {
         ));
         ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
             ui.set_clip_rect(r);
+            if !self.presentation {
+                viewport_glass(ui, r);
+            }
             if self.mode != 2 && self.labels && !self.following {
                 self.annotations(ui, r)
             }
@@ -145,7 +148,12 @@ impl Atlas {
                 return;
             }
             if self.mode != 2 {
-                let mut x = 20.;
+                let mut x = 16.;
+                ui.painter().rect_filled(
+                    box_at(r.min + vec2(12., 14.), 294., 40.),
+                    12,
+                    TILE.gamma_multiply(0.72),
+                );
                 for (i, (s, w)) in [
                     (tr("Combined"), 94.),
                     (tr("Systemic"), 86.),
@@ -174,7 +182,7 @@ impl Atlas {
                 if self.circuit != 0
                     && button(
                         ui,
-                        box_at(r.min + vec2(x, 18.), 76., 32.),
+                        box_at(r.min + vec2(x + 6., 18.), 82., 32.),
                         tr("Isolate"),
                         self.isolate,
                     )
@@ -244,6 +252,16 @@ impl Atlas {
                     WHITE,
                 );
             }
+            let dock = r.right_bottom() + vec2(-55., -218.);
+            ui.painter().rect_filled(
+                box_at(
+                    dock - vec2(4., 4.),
+                    43.,
+                    if self.mode == 2 { 125. } else { 166. },
+                ),
+                12,
+                TILE.gamma_multiply(0.8),
+            );
             for (i, (name, tip)) in [
                 ("plus", tr("Zoom in")),
                 ("minus", tr("Zoom out")),
@@ -262,7 +280,9 @@ impl Atlas {
                     35.,
                 );
                 let res = hit(ui, rect, name).on_hover_text(tip);
-                tile(ui, rect, if res.hovered() { EDGE } else { TILE });
+                if res.hovered() || (i == 3 && self.labels) {
+                    tile(ui, rect, if res.hovered() { EDGE } else { ACTIVE });
+                }
                 icon(
                     ui,
                     rect.center(),
@@ -319,24 +339,37 @@ impl Atlas {
                 ) {
                     let dir = (b - a).normalized();
                     if (b - a).length() > 1. {
-                        let c = r.center_top() + vec2(0., 54.);
+                        let c = r.center_top() + vec2(0., if r.width() < 830. { 78. } else { 54. });
                         ui.painter().arrow(c - dir * 38., dir * 76., (1.7, TEAL));
                     }
                 }
             }
-            for (s, c, dx) in [
-                (tr("Oxygen-rich"), RED, 294.),
-                (tr("Oxygen-poor"), BLUE, 150.),
-            ] {
-                let p = r.right_bottom() - vec2(dx, 34.);
-                ui.painter().circle_filled(p, 4., c);
-                left(ui, p + vec2(11., 0.), s, 13., WHITE);
+            let mut edge = r.right_bottom() - vec2(16., 34.);
+            for (s, c) in [(tr("Oxygen-poor"), BLUE), (tr("Oxygen-rich"), RED)] {
+                let label =
+                    ui.painter()
+                        .layout_no_wrap(s.to_owned(), FontId::proportional(12.5), WHITE);
+                let size = label.size();
+                // Keep the apex clear when the section fills a narrow viewport.
+                if self.mode == 1 && c == RED && r.width() < 850. {
+                    edge.x = r.left() + 16. + size.x + 34.;
+                }
+                let rect = Rect::from_center_size(
+                    edge - vec2((size.x + 34.) / 2., 0.),
+                    vec2(size.x + 34., 28.),
+                );
+                tile(ui, rect, BG);
+                ui.painter()
+                    .circle_filled(rect.left_center() + vec2(12., 0.), 4., c);
+                ui.painter()
+                    .galley(rect.left_center() + vec2(23., -size.y / 2.), label, WHITE);
+                edge = rect.left_center() - vec2(4., 0.);
             }
             if r.width() > 940. && self.mode == 0 {
                 tile(
                     ui,
                     Rect::from_center_size(r.center_bottom() - vec2(0., 34.), vec2(322., 28.)),
-                    Color32::from_rgba_unmultiplied(10, 18, 31, 208),
+                    BG.gamma_multiply(0.88),
                 );
                 txt(
                     ui,
@@ -438,11 +471,7 @@ impl Atlas {
             let elbow = pos2(point.x + (start.x - point.x) * 0.43, y);
             let res = hit(ui, rect, id);
             let active = id == self.selected || res.hovered();
-            let c = if active {
-                TEAL
-            } else {
-                Color32::from_rgb(125, 155, 178)
-            };
+            let c = if active { TEAL } else { SUB };
             ui.painter()
                 .add(Shape::line(vec![start, elbow, point], (1., c)));
             ui.painter().circle_filled(point, 3., c);
@@ -454,13 +483,20 @@ impl Atlas {
                 if active {
                     ACTIVE
                 } else {
-                    Color32::from_rgba_unmultiplied(15, 26, 41, 240)
+                    TILE.gamma_multiply(0.82)
                 },
             );
             ui.painter().rect_stroke(
                 rect,
                 7,
-                (1., if active { TEAL } else { EDGE }),
+                (
+                    1.,
+                    if active {
+                        TEAL
+                    } else {
+                        WHITE.gamma_multiply(0.14)
+                    },
+                ),
                 StrokeKind::Inside,
             );
             ui.painter().galley(rect.min + vec2(11., 6.), layout, WHITE);

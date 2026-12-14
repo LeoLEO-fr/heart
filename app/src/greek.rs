@@ -231,7 +231,7 @@ pub(super) fn translate(key: &str) -> &str {
         }
         "Cardiac output" => "Καρδιακή παροχή",
         "Blood pressure" => "Αρτηριακή πίεση",
-        "Aortic velocity" => "Ταχύτητα στην αορτή",
+        "Aortic velocity" => "Ταχ. στην αορτή",
         "Cycle phase" => "Φάση κύκλου",
         "Anatomy" => "Ανατομία",
         "Gas exchange" => "Ανταλλαγή αερίων",

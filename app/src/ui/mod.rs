@@ -95,15 +95,36 @@ impl Atlas {
             visuals: Visuals::dark(),
             ..Default::default()
         };
-        style.visuals.panel_fill = BG;
-        style.visuals.override_text_color = Some(WHITE);
-        style.visuals.selection.bg_fill = ACTIVE;
-        style.visuals.widgets.hovered.bg_fill = EDGE;
-        style.visuals.widgets.inactive.bg_fill = TILE;
-        style.visuals.widgets.inactive.weak_bg_fill = TILE;
-        style.visuals.widgets.hovered.weak_bg_fill = EDGE;
-        style.visuals.extreme_bg_color = TILE;
+        let theme = &mut style.visuals;
+        theme.panel_fill = BG;
+        theme.window_fill = BG;
+        theme.window_corner_radius = CornerRadius::same(16);
+        theme.window_stroke = Stroke::new(1_f32, EDGE);
+        theme.popup_shadow = Shadow::NONE;
+        theme.override_text_color = Some(WHITE);
+        theme.selection.bg_fill = ACTIVE;
+        theme.selection.stroke = Stroke::new(1.5_f32, TEAL);
+        theme.extreme_bg_color = BG;
+        theme.faint_bg_color = TILE;
+        for (widget, fill, text) in [
+            (&mut theme.widgets.noninteractive, BG, SUB),
+            (&mut theme.widgets.inactive, TILE, WHITE),
+            (&mut theme.widgets.hovered, EDGE, WHITE),
+            (&mut theme.widgets.active, ACTIVE, TEAL),
+            (&mut theme.widgets.open, ACTIVE, TEAL),
+        ] {
+            widget.bg_fill = fill;
+            widget.weak_bg_fill = fill;
+            widget.fg_stroke.color = text;
+            widget.bg_stroke = Stroke::new(1_f32, EDGE);
+            widget.corner_radius = CornerRadius::same(8);
+            widget.expansion = 0.;
+        }
+        style.animation_time = 0.14;
         style.spacing.item_spacing = vec2(8., 6.);
+        style.spacing.window_margin = Margin::same(18);
+        style.spacing.button_padding = vec2(10., 6.);
+        style.spacing.interact_size.y = 28.;
         ctx.set_style(style);
         let mut fonts = FontDefinitions::default();
         fonts
@@ -248,8 +269,10 @@ impl Atlas {
                 .resizable(false)
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .show(ctx, |ui| {
-                    ui.set_min_width(304.);
-                    ui.label(tr("Language"));
+                    ui.set_width(358.);
+                    ui.spacing_mut().item_spacing = vec2(8., 12.);
+                    ui.add_space(3.);
+                    ui.label(RichText::new(tr("Language")).color(SUB));
                     ui.horizontal(|ui| {
                         let mut language = crate::locale::current();
                         for (value, label) in crate::locale::Language::CHOICES {
@@ -268,7 +291,7 @@ impl Atlas {
                         }
                     });
                     ui.separator();
-                    ui.label(tr("Graphics quality"));
+                    ui.label(RichText::new(tr("Graphics quality")).color(SUB));
                     ui.horizontal(|ui| {
                         for level in Realism::ALL {
                             if ui
@@ -310,10 +333,16 @@ impl Atlas {
                 } else {
                     (all.height() * 0.183).clamp(126., 190.)
                 };
-            let view = Rect::from_min_max(pos2(all.left(), top), pos2(right, bottom));
+            let view = if self.presentation {
+                all
+            } else {
+                Rect::from_min_max(pos2(all.left() + 12., top), pos2(right - 4., bottom - 6.))
+            };
             if !self.presentation {
+                backdrop(ui, all);
+                ui.painter().add(glass_shadow(view));
                 self.nav(ui, Rect::from_min_max(all.min, pos2(all.right(), top)));
-                let side = Rect::from_min_max(pos2(right, top), all.max);
+                let side = Rect::from_min_max(pos2(right, top), all.max - vec2(0., 10.));
                 ui.scope_builder(
                     UiBuilder::new().max_rect(side.shrink2(vec2(0., 1.))),
                     |ui| {
@@ -322,7 +351,6 @@ impl Atlas {
                             .show(ui, |ui| self.sidebar(ui, side.width()));
                     },
                 );
-                line(ui, side.left_top(), side.left_bottom(), EDGE);
             }
             let flow = self.sim.tick(dt);
             self.guide.advance(&self.blood.segments, flow);
@@ -330,7 +358,10 @@ impl Atlas {
             if !self.presentation {
                 self.monitor(
                     ui,
-                    Rect::from_min_max(view.left_bottom(), pos2(right, all.bottom())),
+                    Rect::from_min_max(
+                        view.left_bottom() + vec2(0., 10.),
+                        pos2(view.right(), all.bottom() - 12.),
+                    ),
                 )
             }
         });
@@ -357,6 +388,8 @@ impl eframe::App for Atlas {
 impl Atlas {
     pub fn check_mode(&self, idx: usize) {
         assert_eq!(self.settings, idx == 8);
+        assert_eq!(self.extra, idx >= 11);
+        assert_eq!(self.presentation, idx == 12);
         if idx >= 9 {
             assert_eq!(self.mode, 1);
         } else if idx >= 5 {

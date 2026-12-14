@@ -16,7 +16,9 @@ fn hash(p:vec2f)->f32{
     let r=length(i.uv);
     let dotgrid=1.-smoothstep(.012,.036,length(fract(i.uv*12.)-.5));
     let col=mix(vec3f(.024,.043,.074),vec3f(.077,.154,.218),exp(-r*r*1.35));
-    return vec4f(col+vec3f(.055,.105,.125)*dotgrid+.009*(hash(i.clip.xy)-.5),1.);
+    let field=col+vec3f(.055,.105,.125)*dotgrid+.009*(hash(i.clip.xy)-.5);
+    // Same glass background as the sidebar. Keep foreground oxygenation colors intact.
+    return vec4f(mix(field,vec3f(23.,28.,40.)/255.,.32),1.);
 }
 struct Vertex {
     @location(0) p:vec4f, @location(1) n:vec4f, @location(2) anchor:vec4f, @location(3) attrs:vec4f

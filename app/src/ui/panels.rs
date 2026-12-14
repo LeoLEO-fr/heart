@@ -2,45 +2,51 @@ use super::*;
 impl Atlas {
     pub(super) fn nav(&mut self, ui: &Ui, r: Rect) {
         let c = r.left_center();
-        tile(
-            ui,
-            Rect::from_center_size(c + vec2(40., 0.), Vec2::splat(35.)),
-            TEAL,
-        );
-        icon(ui, c + vec2(40., 0.), "pulse", BG);
-        left(ui, c + vec2(70., -1.), "Pulse Atlas", 22., WHITE);
-        let mut x = (r.width() * 0.27).max(213.);
+        ui.painter().circle_filled(c + vec2(34., 0.), 18., ACTIVE);
+        icon(ui, c + vec2(34., 0.), "pulse", TEAL);
+        left(ui, c + vec2(63., -1.), "Pulse Atlas", 21., WHITE);
+        let start = (r.width() * 0.27).min(r.width() - 724.).max(210.);
+        let strip = box_at(r.min + vec2(start, 11.), 439., 44.);
+        ui.painter().add(glass(strip));
+        let mut x = start + 4.;
         for (i, name) in MODES.iter().enumerate() {
-            let w = [125., 159., 155.][i];
-            let rect = box_at(r.min + vec2(x, 0.), w, r.height());
+            let width = [121., 155., 155.][i];
+            let rect = box_at(r.min + vec2(x, 15.), width, 36.);
             let response = hit(ui, rect, name);
-            let col = if self.mode == i {
+            if response.clicked() {
+                self.switch(i)
+            }
+            let is_current = self.mode == i;
+            let transition =
+                ui.ctx()
+                    .animate_bool_with_time(response.id.with("mode"), is_current, 0.14);
+            let fill = if response.hovered() {
+                EDGE
+            } else {
+                Color32::TRANSPARENT
+            };
+            ui.painter()
+                .rect_filled(rect, 9, fill.lerp_to_gamma(ACTIVE, transition));
+            let col = if is_current {
                 TEAL
             } else if response.hovered() {
                 WHITE
             } else {
                 SUB
             };
-            if self.mode == i {
-                ui.painter().line_segment(
-                    [
-                        rect.left_bottom() + vec2(8., -1.),
-                        rect.right_bottom() - vec2(8., 1.),
-                    ],
-                    (2., TEAL),
-                );
-            }
+            let text = ui
+                .painter()
+                .layout_no_wrap(tr(name).into(), FontId::proportional(14.), col);
+            let center = rect.center() - vec2(text.size().x / 2., 0.);
             icon(
                 ui,
-                rect.left_center() + vec2(23., 0.),
+                center - vec2(6., 0.),
                 ["body", "heart", "cells"][i],
                 col,
             );
-            left(ui, rect.left_center() + vec2(41., 0.), tr(name), 14., col);
-            if response.clicked() {
-                self.switch(i)
-            }
-            x += w;
+            ui.painter()
+                .galley(center + vec2(13., -text.size().y / 2.), text, col);
+            x += width;
         }
         let p = r.right_center() - vec2(215., 17.);
         let settings = box_at(p - vec2(42., 0.), 34., 34.);
@@ -62,12 +68,20 @@ impl Atlas {
         }
         let pause = box_at(p, 109., 34.);
         let response = hit(ui, pause, "pause").on_hover_text(tr("Space"));
-        tile(ui, pause, if response.hovered() { EDGE } else { ACTIVE });
+        tile(
+            ui,
+            pause,
+            if response.hovered() {
+                TEAL.lerp_to_gamma(WHITE, 0.25)
+            } else {
+                TEAL
+            },
+        );
         icon(
             ui,
             pause.left_center() + vec2(23., 0.),
             if self.sim.paused { "play" } else { "pause" },
-            TEAL,
+            BG,
         );
         left(
             ui,
@@ -78,7 +92,7 @@ impl Atlas {
                 tr("Pause")
             },
             14.,
-            TEAL,
+            BG,
         );
         if response.clicked() {
             self.sim.paused = !self.sim.paused
@@ -102,13 +116,14 @@ impl Atlas {
                 }
             }
         }
-        line(ui, r.left_bottom(), r.right_bottom(), EDGE);
     }
     pub(super) fn sidebar(&mut self, ui: &mut Ui, width: f32) {
         let origin = ui.cursor().min;
-        let w = width - 40.;
+        let w = width - 52.;
+        // Reserve the background before laying out variable-height controls.
+        let backdrop = ui.painter().add(Shape::Noop);
         ui.scope_builder(
-            UiBuilder::new().max_rect(box_at(origin + vec2(20., 16.), w, 1.)),
+            UiBuilder::new().max_rect(box_at(origin + vec2(22., 12.), w, 1.)),
             |ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 34.), Sense::hover());
                 icon(ui, r.left_center() + vec2(9., 0.), "sliders", TEAL);
@@ -209,7 +224,7 @@ impl Atlas {
                         .size(12.),
                     );
                 }
-                ui.add_space(1.);
+                ui.add_space(3.);
                 let (r, _) = ui.allocate_exact_size(vec2(w, 132.), Sense::hover());
                 let (sys, dia) = p.pressure();
                 for (i, (label, value, unit)) in [
@@ -242,21 +257,32 @@ impl Atlas {
                         w * 0.5 - 4.,
                         62.,
                     );
-                    tile(ui, card, TILE);
-                    left(ui, card.min + vec2(10., 15.), label, 11.5, SUB);
+                    tile(ui, card, BG);
+                    let caption = ui.painter().layout_no_wrap(
+                        (*label).to_owned(),
+                        FontId::proportional(11.5),
+                        SUB,
+                    );
+                    let padding = ((card.width() - caption.size().x) * 0.5).clamp(4., 10.);
+                    ui.painter()
+                        .galley(card.min + vec2(padding, 8.), caption, SUB);
                     let text = ui.painter().text(
                         card.min + vec2(10., 40.),
                         Align2::LEFT_CENTER,
                         value,
-                        FontId::proportional(if w < 272. { 14. } else { 17. }),
+                        FontId::proportional(if w < 275. { 14. } else { 18. }),
                         WHITE,
                     );
                     left(ui, text.right_center() + vec2(4., 2.), unit, 10., SUB);
                 }
-                ui.add_space(8.);
-                ui.separator();
-                ui.add_space(4.);
-                let (r, _) = ui.allocate_exact_size(vec2(w, 24.), Sense::hover());
+                let card_min = origin + vec2(6., 0.);
+                let size = vec2(w + 32., r.bottom() - origin.y + 14.);
+                ui.painter()
+                    .set(backdrop, glass(Rect::from_min_size(card_min, size)));
+                let details = ui.painter().add(Shape::Noop);
+                let details_top = card_min + vec2(0., size.y + 10.);
+                ui.add_space(30.);
+                let (r, _) = ui.allocate_exact_size(vec2(w, 26.), Sense::hover());
                 icon(ui, r.left_center() + vec2(9., 0.), "target", TEAL);
                 left(
                     ui,
@@ -267,6 +293,8 @@ impl Atlas {
                 );
                 let part = &self.anatomy.parts[self.selected];
                 let mut selected = self.selected;
+                ui.visuals_mut().widgets.inactive.weak_bg_fill = BG;
+                ui.spacing_mut().interact_size.y = 34.;
                 ComboBox::from_id_salt("structure")
                     .width(w)
                     .height(340.)
@@ -283,6 +311,7 @@ impl Atlas {
                             ui.selectable_value(&mut selected, id, tr(&p.name));
                         }
                     });
+                ui.spacing_mut().interact_size.y = 24.;
                 ui.add_space(1.);
                 let color = if part.oxygen > 0.5 { RED } else { BLUE };
                 let exchange = part.kind == Kind::Bed || part.kind == Kind::Lung;
@@ -347,59 +376,79 @@ impl Atlas {
                         self.camera.goal = Self::home(2)
                     }
                 }
-                ui.add_space(8.);
-                ui.separator();
-                ui.horizontal(|ui| {
+                ui.painter().set(
+                    details,
+                    glass(Rect::from_min_size(
+                        details_top,
+                        vec2(w + 32., r.bottom() - details_top.y + 14.),
+                    )),
+                );
+                ui.add_space(18.);
+                ui.horizontal_wrapped(|ui| {
                     ui.checkbox(&mut self.cells, tr("Cells"));
                     ui.checkbox(&mut self.references, tr("Reference anatomy"));
                 });
-                ui.label(
-                    RichText::new(format!(
-                        "{:?}  /  {}  ·  {}",
-                        self.backend,
-                        tr("tracers"),
-                        tr(self.tracer_backend)
-                    ))
-                    .size(12.)
-                    .color(SUB),
-                );
+                if self.extra {
+                    ui.label(
+                        RichText::new(format!(
+                            "{:?}  /  {}  ·  {}",
+                            self.backend,
+                            tr("tracers"),
+                            tr(self.tracer_backend)
+                        ))
+                        .size(12.)
+                        .color(SUB),
+                    );
+                }
                 ui.add_space(16.);
             },
         );
     }
     pub(super) fn monitor(&mut self, ui: &Ui, r: Rect) {
-        line(ui, r.left_top(), r.right_top(), EDGE);
-        let a = r.min + vec2(24., 24.);
+        ui.painter().add(glass(r));
+        let a = r.min + vec2(18., 20.);
         icon(ui, a + vec2(11., 0.), "pulse", TEAL);
-        left(ui, a + vec2(33., 0.), tr("ECG"), 16., WHITE);
+        left(ui, a + vec2(33., 0.), tr("ECG"), 15., WHITE);
+        let status = if self.sim.paused { SUB } else { TEAL };
+        ui.painter().circle_filled(a + vec2(85., 0.), 3.5, status);
         left(
             ui,
-            a + vec2(83., 1.),
+            a + vec2(95., 0.),
             if self.sim.paused {
                 tr("PAUSED")
             } else {
                 tr("LIVE")
             },
             11.5,
-            TEAL,
+            status,
         );
+        let dial = pos2(a.x + 15., r.center().y);
+        ui.painter().circle_stroke(dial, 14., (3., EDGE));
+        let cycle = self.sim.beat.phase * std::f32::consts::TAU;
+        let arc = (0..=48)
+            .map(|k| {
+                dial + Vec2::angled(cycle * k as f32 / 48. - std::f32::consts::FRAC_PI_2) * 14.
+            })
+            .collect();
+        ui.painter().add(Shape::line(arc, (3., status)));
+        icon(ui, dial, "heart", status);
         let rate = ui.painter().text(
-            a + vec2(0., 38.),
+            dial + vec2(26., -1.),
             Align2::LEFT_CENTER,
             format!("{:.0}", self.sim.params.hr),
-            FontId::proportional(32.),
+            FontId::proportional(29.),
             WHITE,
         );
-        left(ui, rate.right_center() + vec2(7., 5.), tr("bpm"), 14., SUB);
+        left(ui, rate.right_center() + vec2(5., 4.), tr("bpm"), 13., SUB);
         left(
             ui,
-            r.left_bottom() + vec2(24., -24.),
+            r.left_bottom() + vec2(18., -20.),
             tr(self.sim.beat.name()),
             13.,
-            TEAL,
+            status,
         );
-        let chart = Rect::from_min_max(r.min + vec2(200., 17.), r.max - vec2(24., 37.));
-        tile(ui, chart, Color32::from_rgb(8, 17, 26));
+        let chart = Rect::from_min_max(r.min + vec2(198., 12.), r.max - vec2(16., 37.));
+        tile(ui, chart, BG);
         let scale = self.history as f32;
         for i in 1..self.history * 10 {
             let x = chart.left() + chart.width() * i as f32 / (scale * 10.);
@@ -407,21 +456,12 @@ impl Atlas {
                 ui,
                 pos2(x, chart.top()),
                 pos2(x, chart.bottom()),
-                if i % 5 == 0 {
-                    Color32::from_rgb(25, 57, 65)
-                } else {
-                    Color32::from_rgb(15, 35, 45)
-                },
+                if i % 5 == 0 { EDGE } else { TILE },
             );
         }
         for i in 1..8 {
             let y = chart.top() + chart.height() * i as f32 / 8.;
-            line(
-                ui,
-                pos2(chart.left(), y),
-                pos2(chart.right(), y),
-                Color32::from_rgb(18, 41, 49),
-            );
+            line(ui, pos2(chart.left(), y), pos2(chart.right(), y), TILE);
         }
         let n = self.history * simulation::HZ as usize;
         let hover = ui.interact(chart, ui.id().with("trace"), Sense::hover());
@@ -460,8 +500,10 @@ impl Atlas {
             txt(ui, qrs + vec2(6., 3.), Align2::LEFT_CENTER, "QRS", 10., SUB);
             txt(ui, t - vec2(0., 10.), Align2::CENTER_CENTER, "T", 10., SUB);
         }
+        let tip = *points.last().unwrap();
         ui.painter()
-            .circle_filled(*points.last().unwrap(), 3., TEAL);
+            .circle_filled(tip, 7., TEAL.gamma_multiply(0.18));
+        ui.painter().circle_filled(tip, 3., TEAL);
         ui.painter()
             .add(Shape::line(points, Stroke::new(1.7_f32, TEAL)));
         left(

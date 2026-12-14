@@ -7,6 +7,8 @@ use wgpu::*;
 fn capture() {
     if std::env::var_os("PULSE_TEST_GREEK").is_some() {
         crate::locale::select(crate::locale::Language::Greek).unwrap();
+    } else if std::env::var_os("PULSE_TEST_ENGLISH").is_some() {
+        crate::locale::select(crate::locale::Language::English).unwrap();
     }
     let instance = Instance::new(&InstanceDescriptor {
         backends: Backends::VULKAN,
@@ -76,6 +78,8 @@ fn capture() {
         "settings",
         "section-low",
         "section-medium",
+        "advanced",
+        "presentation",
     ]
     .into_iter()
     .enumerate()
@@ -95,20 +99,26 @@ fn capture() {
                 )),
                 ..Default::default()
             };
-            if index == 9 && n == 0 {
+            if matches!(index, 9 | 12) && n == 0 {
                 input.events.push(egui::Event::Key {
-                    key: egui::Key::Escape,
+                    key: if index == 9 {
+                        egui::Key::Escape
+                    } else {
+                        egui::Key::F
+                    },
                     physical_key: None,
                     pressed: true,
                     repeat: false,
                     modifiers: Default::default(),
                 });
             }
-            if (matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
+            if (matches!(index, 0..=5 | 8 | 9 | 11) && matches!(n, 1 | 2))
                 || (matches!(index, 3 | 5) && (n == 5 || n == 6))
                 || (index == 4 && matches!(n, 5..=12))
             {
-                let pos = if index == 9 {
+                let pos = if index == 11 {
+                    egui::pos2(w as f32 - 67., 94.)
+                } else if index == 9 {
                     egui::pos2((w as f32 * 0.27).max(213.) + 175., 30.)
                 } else if index == 8 {
                     egui::pos2(w as f32 - 240., 32.)
