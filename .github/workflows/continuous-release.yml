@@ -1,0 +1,100 @@
+name: Desktop releases
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - platform: linux-arm64
+            target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - platform: macos-arm64
+            target: aarch64-apple-darwin
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ matrix.platform }}
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Install Linux ARM64 linker
+        if: matrix.platform == 'linux-arm64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      - name: Collect license notices
+        run: |
+          mkdir dist
+          python3 packaging/notices.py "$TARGET" > THIRD-PARTY.txt
+      - name: Package Linux executable
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release --locked --target "$TARGET" -p pulse-atlas
+          install -m755 "target/$TARGET/release/pulse-atlas" pulse-atlas
+          case "$PLATFORM" in
+            linux-arm64) file pulse-atlas | grep 'ARM aarch64' ;;
+            linux-x86_64) file pulse-atlas | grep 'x86-64' ;;
+          esac
+          tar -czf "dist/pulse-atlas-$PLATFORM.tar.gz" pulse-atlas LICENSE THIRD-PARTY.txt
+      - name: Package Apple Silicon disk image
+        if: runner.os == 'macOS'
+        run: |
+          bash packaging/macos/package.sh THIRD-PARTY.txt
+          lipo -verify_arch arm64 "target/$TARGET/release/pulse-atlas"
+          mv Pulse-Atlas-v*-macos-arm64.dmg dist/Pulse-Atlas-macos-arm64.dmg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: dist
+      - name: Publish all three packages together
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="build-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
+          sha256sum pulse-atlas-linux-{x86_64,arm64}.tar.gz Pulse-Atlas-macos-arm64.dmg > SHA256SUMS
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" --clobber ./*
+          else
+            latest=true
+            if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+              latest=false
+            fi
+            gh release create "$tag" --target "$GITHUB_SHA" --latest="$latest" \
+              --title "Pulse Atlas · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:8}" \
+              --notes "Built from $GITHUB_SHA. Linux: extract the archive and run ./pulse-atlas. Apple Silicon: open the DMG and drag Pulse Atlas to Applications. The app is signed ad hoc and is not notarized." ./*
+          fi

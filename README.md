@@ -105,3 +105,16 @@ The last two commands require a Vulkan driver but no window server. They render 
 ## License
 
 This project is licensed under the GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE) for the full text.
+
+## Automatic desktop releases
+
+Every push to `main` starts [Desktop releases](.github/workflows/continuous-release.yml).
+Each successful build publishes a GitHub release tagged `build-<run number>-<short commit>`
+with Linux x86-64 and ARM64 tar.gz archives, an Apple Silicon DMG and SHA256SUMS.
+The workflow publishes only when all three packages are built. Rerun it from
+Actions to retry a failed build. The separate version-tag workflow remains available.
+
+On Linux, extract the archive and run `./pulse-atlas`. On macOS, open the DMG
+and drag Pulse Atlas into Applications. The app is signed ad hoc and has no
+Apple notarization. To verify all downloaded packages together, run
+`sha256sum -c SHA256SUMS` (macOS uses `shasum -a 256 -c SHA256SUMS`).
