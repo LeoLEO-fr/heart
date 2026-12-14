@@ -68,7 +68,7 @@ fn tracers_traverse_both_loops() {
         a.parts.len(),
         a.systemic.len(),
         a.pulmonary.len(),
-        b.segments.len(),
+        b.segments.routes.len(),
         b.seeds.len()
     );
     let mut sim = Sim::default();
@@ -92,4 +92,42 @@ fn tracers_traverse_both_loops() {
     assert_eq!(ids.len(), a.systemic[0].len() + a.pulmonary[0].len() + 1);
     assert_eq!(oxygen.len(), 2);
     assert!(oxygen[0] > 0.9 && oxygen[1] < 0.1);
+}
+
+#[test]
+fn shared_segments_preserve_every_route() {
+    let a = Atlas::build();
+    let b = blood::Blood::new(&a);
+    let segments = &b.segments;
+    let expanded_bytes = segments.routes.len() * size_of::<blood::Segment>();
+    assert!(segments.storage_bytes() < expanded_bytes / 4);
+    let mut k = 0;
+    for i in 0..a.systemic.len().max(a.pulmonary.len()) {
+        for route in [
+            &a.systemic[i % a.systemic.len()],
+            &a.pulmonary[(i * 137) % a.pulmonary.len()],
+        ] {
+            for (j, &id) in route.iter().enumerate() {
+                let p = &a.parts[id];
+                let gate = match p.kind {
+                    Kind::Transit if j == 0 => 1.,
+                    Kind::Transit => 2.,
+                    _ => 0.,
+                };
+                for pair in p.points.windows(2) {
+                    let delta = pair[1] - pair[0];
+                    if delta.length() < 0.00001 {
+                        continue;
+                    }
+                    let s = &segments[k];
+                    assert_eq!(s.data[3], id as f32);
+                    assert_eq!(s.gate[0], gate);
+                    assert_eq!(s.start, pair[0].extend(p.radius).to_array());
+                    assert_eq!(s.delta[..3], delta.to_array());
+                    k += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(k, segments.routes.len());
 }

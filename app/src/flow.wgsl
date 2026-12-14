@@ -3,6 +3,8 @@ struct Cell { pos:vec4f, data:vec4f, state:vec4f }
 @group(0) @binding(1) var<storage,read> segments:array<Segment>;
 @group(0) @binding(2) var<storage,read_write> cells:array<Cell>;
 
+@group(0) @binding(3) var<storage,read> routes:array<u32>;
+
 @compute @workgroup_size(64)
 fn advance(@builtin(global_invocation_id) id:vec3u){
     if id.x >= arrayLength(&cells) {return;}
@@ -11,7 +13,7 @@ fn advance(@builtin(global_invocation_id) id:vec3u){
     var k=u32(state.x);
     var t=state.y;
     while dt>0. {
-        let s=segments[k];
+        let s=segments[routes[k]];
         var rate=mix(1.,frame.flow.y,s.gate.y);
         if s.gate.x==1.{rate=frame.flow.z;}
         if s.gate.x==2.{rate=frame.flow.w;}
@@ -23,7 +25,7 @@ fn advance(@builtin(global_invocation_id) id:vec3u){
         k+=1u;
         if k>=u32(state.w){k=u32(state.z);}
     }
-    let s=segments[k];
+    let s=segments[routes[k]];
     cells[id.x]=Cell(vec4f(s.start.xyz+s.delta.xyz*t,clamp(s.start.w*0.26,0.055,0.19)),
         vec4f(s.data.x+s.data.y*t,s.data.zw,s.gate.x),vec4f(f32(k),t,state.zw));
 }

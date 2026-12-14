@@ -64,8 +64,10 @@ impl Atlas {
             .get_downlevel_capabilities()
             .flags
             .contains(wgpu::DownlevelFlags::COMPUTE_SHADERS)
-            && d.limits().max_storage_buffers_per_shader_stage >= 2
-            && size_of_val(blood.segments.as_slice())
+            && d.limits().max_storage_buffers_per_shader_stage >= 3
+            && size_of_val(blood.segments.geometry.as_slice())
+                .max(size_of_val(blood.segments.routes.as_slice()))
+                .max(size_of_val(blood.seeds.as_slice()))
                 <= d.limits().max_storage_buffer_binding_size as usize
             && std::env::var_os("PULSE_CPU").is_none();
         let gpu = Gpu::new(d, format, anatomy.clone(), blood.clone(), compute);

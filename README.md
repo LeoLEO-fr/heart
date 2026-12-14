@@ -56,7 +56,13 @@ See [MODEL.md](MODEL.md) for formulas, parameter limits, validation, and simplif
 | app/src | Window, device, shaders, camera, UI, draw passes and offscreen integration test |
 | anatomy/examples/export.rs | Blender-compatible export of resting meshes |
 
-The macro renderer stores indexed meshes and cell buffers on the device. It switches between two network resolutions with hysteresis and uses lower geometry detail on software adapters. A compute dispatch updates one entry per tracer before the instanced draw. The CPU integrates a single guide for camera tracking without GPU readback. The fallback handles limited storage/compute capabilities. Microscopic cells use analytic vertex animation. Only the integration test copies GPU state back for comparison.
+The macro renderer stores indexed meshes and cell buffers on the device. It builds vessel resolutions on first use and reuses the meshes when switching between Low and Medium. Software rendering at those levels only builds the coarse network. The first zoom across a resolution threshold may briefly pause drawing. A compute dispatch updates one entry per tracer before the instanced draw. The CPU integrates a single guide for camera tracking without GPU readback. The fallback handles limited storage/compute capabilities. Microscopic cells use analytic vertex animation. Only the integration test copies GPU state back for comparison.
+
+### Measuring blood flow performance
+
+Each route references shared segment geometry using 32-bit indices. The current atlas stores 50,639 distinct segment records for 546,933 route steps. Together these arrays use 5,428,628 bytes of payload on the CPU and the same on compute-capable GPUs. The compute path needs three storage bindings. Devices with fewer use CPU particle updates.
+
+Run `cargo run --release --locked -p simulation --example performance` to measure flow initialization and 600 CPU simulation steps with 9,244 particles. It prints a checksum of the final particle state for comparisons on the same platform. These timings exclude rendering and asset loading.
 
 ## Grab3D heart
 

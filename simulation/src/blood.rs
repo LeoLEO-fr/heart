@@ -26,21 +26,46 @@ pub struct Cell {
     pub data: [f32; 4],  // oxygen, circuit, id, transit
     pub state: [f32; 4], // segment index, segment progress, first, end
 }
+/// A route is a contiguous range of indices into shared vessel geometry.
+/// Cell state stores positions in the route array on both CPU and GPU.
+#[derive(Default)]
+pub struct Segments {
+    pub geometry: Vec<Segment>,
+    pub routes: Vec<u32>,
+}
+impl Segments {
+    pub fn storage_bytes(&self) -> usize {
+        size_of_val(self.geometry.as_slice()) + size_of_val(self.routes.as_slice())
+    }
+}
+impl std::ops::Index<usize> for Segments {
+    type Output = Segment;
+    #[inline]
+    fn index(&self, i: usize) -> &Segment {
+        &self.geometry[self.routes[i] as usize]
+    }
+}
 pub struct Blood {
-    pub segments: Vec<Segment>,
+    pub segments: Segments,
     pub seeds: Vec<Cell>,
 }
 impl Blood {
     pub fn new(a: &Atlas) -> Self {
-        let mut segments = Vec::new();
+        let mut segments = Segments::default();
+        let mut ranges = vec![None::<std::ops::Range<u32>>; a.parts.len()];
         let mut seeds = Vec::new();
         let n = a.systemic.len().max(a.pulmonary.len());
         for i in 0..n {
-            let first = segments.len();
+            let first = segments.routes.len();
             let sys = &a.systemic[i % a.systemic.len()];
             let pulm = &a.pulmonary[(i * 137) % a.pulmonary.len()];
             for route in [sys, pulm] {
                 for (j, &id) in route.iter().enumerate() {
+                    if let Some(range) = &ranges[id] {
+                        segments.routes.extend(range.clone());
+                        continue;
+                    }
+                    let start = segments.geometry.len() as u32;
                     let p = &a.parts[id];
                     let (speed, gate, pulse) = match p.kind {
                         Kind::Transit if j == 0 => (38., 1., 0.),
@@ -53,7 +78,8 @@ impl Blood {
                     let steps = (p.points.len() - 1) as f32;
                     for (k, pts) in p.points.windows(2).enumerate() {
                         let d = pts[1] - pts[0];
-                        if d.length() < 0.00001 {
+                        let length = d.length();
+                        if length < 0.00001 {
                             continue;
                         }
                         let o = p.oxygen_at(k as f32 / steps);
@@ -63,17 +89,20 @@ impl Blood {
                             p.circuit as f32,
                             id as f32,
                         ];
-                        segments.push(Segment {
+                        segments.geometry.push(Segment {
                             start: pts[0].extend(p.radius).to_array(),
-                            delta: d.extend(d.length() / speed).to_array(),
+                            delta: d.extend(length / speed).to_array(),
                             data,
                             gate: [gate, pulse, 0., 0.],
                         });
                     }
+                    let range = start..segments.geometry.len() as u32;
+                    segments.routes.extend(range.clone());
+                    ranges[id] = Some(range);
                 }
             }
-            let end = segments.len();
-            let duration = segments[first..end].iter().map(|s| s.delta[3]).sum::<f32>();
+            let end = segments.routes.len();
+            let duration = (first..end).map(|k| segments[k].delta[3]).sum::<f32>();
             let count = (duration * 0.68).ceil() as usize;
             let mut k = first;
             let mut time = 0.;
@@ -105,12 +134,12 @@ impl Cell {
     }
     // Keep in sync with flow.wgsl. The loop spends the remaining simulated
     // time crossing as many short segments as necessary without cutting bends.
-    pub fn advance(&mut self, segments: &[Segment], flow: [f32; 4]) {
+    pub fn advance(&mut self, segments: &Segments, flow: [f32; 4]) {
         let [mut dt, pulse, eject, fill] = flow;
         let [idx, mut t, first, end] = self.state;
         let mut k = idx as usize;
         while dt > 0. {
-            let s = segments[k];
+            let s = &segments[k];
             let rate = match s.gate[0] as u32 {
                 1 => eject,
                 2 => fill,
@@ -131,7 +160,7 @@ impl Cell {
                 k = first as usize
             }
         }
-        let s = segments[k];
+        let s = &segments[k];
         self.state = [k as f32, t, first, end];
         self.pos = (Vec3::from_slice(&s.start) + Vec3::from_slice(&s.delta) * t)
             .extend((s.start[3] * 0.26).clamp(0.055, 0.19))

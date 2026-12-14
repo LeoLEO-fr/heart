@@ -118,7 +118,6 @@ struct Model {
     group: BindGroup,
     heart: Geometry,
     overview: Option<Geometry>,
-    vessels: [Geometry; 2],
 }
 impl Model {
     fn new(
@@ -168,16 +167,6 @@ impl Model {
             group,
             heart: Geometry::new(d, mesh),
             overview: high.then(|| Geometry::new(d, crate::exterior::overview())),
-            vessels: [false, true].map(|detail| {
-                Geometry::new(
-                    d,
-                    if high {
-                        Mesh::realistic_vessels(a, detail)
-                    } else {
-                        Mesh::vessels(a, detail)
-                    },
-                )
-            }),
         }
     }
 }
@@ -186,6 +175,8 @@ pub struct Gpu {
     bindings: BindGroupLayout,
     atlas: std::sync::Arc<anatomy::Atlas>,
     model: Option<Model>,
+    // Low and Medium share vessel geometry. Build each resolution on first use.
+    vessels: [Option<Geometry>; 2],
     sky: RenderPipeline,
     solid: RenderPipeline,
     ghost: RenderPipeline,
@@ -266,7 +257,8 @@ impl Gpu {
                 },
         );
         let compute = compute.then(|| {
-            let seg = buffer(d, &blood.segments, BufferUsages::STORAGE);
+            let seg = buffer(d, &blood.segments.geometry, BufferUsages::STORAGE);
+            let routes = buffer(d, &blood.segments.routes, BufferUsages::STORAGE);
             let shader = d.create_shader_module(ShaderModuleDescriptor {
                 label: Some("Tracer advection"),
                 source: ShaderSource::Wgsl(
@@ -297,6 +289,10 @@ impl Gpu {
                         binding: 2,
                         resource: instances.as_entire_binding(),
                     },
+                    BindGroupEntry {
+                        binding: 3,
+                        resource: routes.as_entire_binding(),
+                    },
                 ],
             });
             (pipe, group)
@@ -305,6 +301,7 @@ impl Gpu {
         Self {
             frame,
             model: None,
+            vessels: [None, None],
             sky: make("sky", false),
             solid: make("organ", true),
             ghost: make("organ", false),
@@ -316,8 +313,12 @@ impl Gpu {
             micro: geo(Mesh::micro()),
             cells: [false, true].map(|detail| geo(Mesh::cell(detail))),
             instances,
+            fallback: if compute.is_none() || cfg!(test) {
+                blood.seeds.clone()
+            } else {
+                Vec::new()
+            },
             compute,
-            fallback: blood.seeds.clone(),
             blood,
         }
     }
@@ -342,7 +343,11 @@ impl CallbackTrait for Draw {
     ) -> Vec<CommandBuffer> {
         let g = res.get_mut::<Gpu>().unwrap();
         if g.model.as_ref().map(|m| m.level) != Some(self.realism) {
-            g.model = None;
+            if let Some(previous) = g.model.take()
+                && (previous.level == Realism::High) != (self.realism == Realism::High)
+            {
+                g.vessels = [None, None];
+            }
             g.model = Some(Model::new(
                 d,
                 q,
@@ -352,10 +357,24 @@ impl CallbackTrait for Draw {
                 self.realism,
             ));
         }
+        if self.frame.view[0] != 2. {
+            g.vessels[usize::from(self.detail)].get_or_insert_with(|| {
+                let mesh = if self.realism == Realism::High {
+                    Mesh::realistic_vessels(&g.atlas, self.detail)
+                } else {
+                    Mesh::vessels(&g.atlas, self.detail)
+                };
+                Geometry::new(d, mesh)
+            });
+        }
         q.write_buffer(&g.frame, 0, bytemuck::bytes_of(&self.frame));
         if self.reset {
-            g.fallback.clone_from(&g.blood.seeds);
-            q.write_buffer(&g.instances, 0, bytemuck::cast_slice(&g.fallback));
+            if g.compute.is_none() || cfg!(test) {
+                g.fallback.clone_from(&g.blood.seeds);
+            }
+            if g.compute.is_some() || self.frame.flow[0] == 0. {
+                q.write_buffer(&g.instances, 0, bytemuck::cast_slice(&g.blood.seeds));
+            }
         }
         if self.frame.flow[0] > 0. {
             if let Some((pipe, group)) = &g.compute {
@@ -366,7 +385,7 @@ impl CallbackTrait for Draw {
                 let mut pass = enc.begin_compute_pass(&ComputePassDescriptor::default());
                 pass.set_pipeline(pipe);
                 pass.set_bind_group(0, group, &[]);
-                pass.dispatch_workgroups((g.fallback.len() as u32).div_ceil(64), 1, 1);
+                pass.dispatch_workgroups((g.blood.seeds.len() as u32).div_ceil(64), 1, 1);
             } else {
                 for c in &mut g.fallback {
                     c.advance(&g.blood.segments, self.frame.flow)
@@ -406,12 +425,21 @@ impl CallbackTrait for Draw {
         if self.show_cells {
             pass.set_pipeline(&g.particles);
             pass.set_vertex_buffer(1, g.instances.slice(..));
-            g.cells[usize::from(micro)]
-                .draw(pass, if micro { 132 } else { g.fallback.len() as u32 });
+            g.cells[usize::from(micro)].draw(
+                pass,
+                if micro {
+                    132
+                } else {
+                    g.blood.seeds.len() as u32
+                },
+            );
         }
         if !micro {
             pass.set_pipeline(&g.solid);
-            model.vessels[usize::from(self.detail)].draw(pass, 1);
+            g.vessels[usize::from(self.detail)]
+                .as_ref()
+                .expect("prepared vessels")
+                .draw(pass, 1);
             if self.references && mode == 0 {
                 pass.set_pipeline(&g.ghost);
                 g.reference.draw(pass, 1);
