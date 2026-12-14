@@ -38,7 +38,11 @@ impl Atlas {
                     result = Some(i)
                 }
             };
-            if p.vessel() {
+            if self.imported_section() {
+                if i < 8 {
+                    probe(self.structure_center(i), crate::exterior::LANDMARKS[i][3]);
+                }
+            } else if p.vessel() {
                 if self.mode == 1 && p.radius < 0.52 {
                     continue;
                 }
@@ -88,6 +92,7 @@ impl Atlas {
         let part = &self.anatomy.parts[self.selected];
         let beat = self.sim.beat.motion(self.sim.params.sv);
         let frame = Frame {
+            landmarks: crate::exterior::LANDMARKS,
             vp: pose.vp(r).to_cols_array_2d(),
             eye: pose.eye().extend(r.aspect_ratio()).to_array(),
             beat,
@@ -100,7 +105,7 @@ impl Atlas {
             flow,
             options: [
                 self.sim.params.diameter,
-                0.,
+                self.imported_section() as u8 as f32,
                 part.oxygen,
                 part.oxygen_at(1.) - part.oxygen,
             ],
@@ -354,11 +359,19 @@ impl Atlas {
                 (Some(an::RA), -1., 0.33),
                 (Some(an::TRICUSPID), -1., 0.48),
                 (Some(an::RV), -1., 0.69),
-                (Some(an::PULMONIC), -1., 0.19),
+                (
+                    Some(an::PULMONIC),
+                    if self.imported_section() { 1. } else { -1. },
+                    0.19,
+                ),
                 (Some(an::LA), 1., 0.33),
                 (Some(an::MITRAL), 1., 0.48),
                 (Some(an::LV), 1., 0.69),
-                (Some(an::AORTIC), 1., 0.19),
+                (
+                    Some(an::AORTIC),
+                    if self.imported_section() { -1. } else { 1. },
+                    0.19,
+                ),
             ]
         } else if full {
             vec![
@@ -393,7 +406,7 @@ impl Atlas {
             if !self.visible(part) {
                 continue;
             }
-            let Some(point) = screen(vp, r, part.center) else {
+            let Some(point) = screen(vp, r, self.structure_center(id)) else {
                 continue;
             };
             if !r.shrink(54.).contains(point) {

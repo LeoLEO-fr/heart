@@ -166,6 +166,16 @@ impl Atlas {
         self.circuit = 0;
         self.isolate = false;
     }
+    fn imported_section(&self) -> bool {
+        self.mode == 1 && self.realism != Realism::Low
+    }
+    fn structure_center(&self, id: Id) -> glam::Vec3 {
+        if self.imported_section() && id < 8 {
+            glam::Vec3::from_slice(&crate::exterior::LANDMARKS[id])
+        } else {
+            self.anatomy.parts[id].center
+        }
+    }
     fn focus(&mut self, id: Id) {
         self.following = false;
         self.selected = id;
@@ -182,7 +192,9 @@ impl Atlas {
         }
         if id < 8 {
             self.mode = 1
-        } else if p.vessel() && (p.radius < 0.52 || p.center.length() > 14.) {
+        } else if p.vessel()
+            && (self.imported_section() || p.radius < 0.52 || p.center.length() > 14.)
+        {
             self.mode = 0
         }
         let dist = if id < 8 {
@@ -192,7 +204,7 @@ impl Atlas {
         } else {
             (p.length * 1.9).clamp(4., 54.)
         };
-        self.camera.goal = Pose::front(p.center, dist);
+        self.camera.goal = Pose::front(self.structure_center(id), dist);
     }
     fn reset_sim(&mut self) {
         self.sim = Sim::default();
@@ -224,9 +236,9 @@ impl Atlas {
                     ui.set_min_width(304.);
                     ui.label(tr("Language"));
                     ui.horizontal(|ui| {
-                        let mut english = crate::locale::english();
-                        for (value, label) in [(false, "Русский"), (true, "English")] {
-                            if ui.selectable_value(&mut english, value, label).clicked() {
+                        let mut language = crate::locale::current();
+                        for (value, label) in crate::locale::Language::CHOICES {
+                            if ui.selectable_value(&mut language, value, label).clicked() {
                                 self.save_failed = crate::locale::select(value).is_err();
                                 ctx.send_viewport_cmd(ViewportCommand::Title(
                                     tr("Pulse Atlas  ·  Cardiovascular Simulator").to_owned(),

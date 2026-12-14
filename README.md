@@ -6,7 +6,9 @@ A native, offline educational simulator of pulmonary and systemic circulation. T
 
 ## Launch
 
-On first launch the interface opens in Russian. Click the sliders beside Pause, then choose **Язык → English**. The app saves your choice. The `--en` flag still starts the current session in English.
+On first launch the interface opens in Russian. Click the sliders beside Pause, then choose **Язык → Ελληνικά** or **English**. The app saves your choice. Use `--el` or `--en` to start the current session in Greek or English.
+
+Για ελληνικά, πατήστε το εικονίδιο με τα ρυθμιστικά δίπλα στην παύση και επιλέξτε **Язык → Ελληνικά**. Στην **Τομή καρδιάς**, επιλέξτε μεσαία ή υψηλή ποιότητα γραφικών για το μοντέλο Grab3D.
 
 Язык и качество графики можно изменить в настройках. Нажмите кнопку с ползунками слева от кнопки паузы.
 
@@ -74,9 +76,9 @@ Run `cargo run --release --locked -p simulation --example performance` to measur
 
 ## Grab3D heart
 
-On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section) reuses the Grab3D exterior on Medium (56,000 triangles) and High (800,000 triangles). The front of the model is cut away to reveal the interactive chamber and valve model. Orbit around the heart to inspect the textured back. Low retains the original procedural cutaway.
+On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section / Τομή καρδιάς) uses the dedicated [Grab3D Human Heart Cutaway](https://grab3d.com/models/anatomy/human-heart-cutaway/) at Medium and High. Low retains the original procedural cutaway. Switching between anatomy and the cutaway can briefly pause drawing while the selected mesh and textures load.
 
-![High realism heart section with Grab3D exterior](docs/HeartSection.jpg)
+![High realism Grab3D cutaway](docs/HeartSection.jpg)
 
 ## Blender
 

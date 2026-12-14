@@ -4,6 +4,7 @@ struct Frame {
     beat:vec4f, // atrial & ventricular shortening, outlet and inlet opening
     view:vec4f, // mode, selected id, highlighted circuit, isolate
     flow:vec4f, // time, pulse, ejection, filling
-    options:vec4f, // diameter, reserved, local oxygen, exchange direction
+    options:vec4f, // diameter, Grab3D cutaway, local oxygen, exchange direction
+    landmarks:array<vec4f,8>,
 }
 @group(0) @binding(0) var<uniform> frame:Frame;

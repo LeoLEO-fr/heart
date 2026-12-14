@@ -31,9 +31,16 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
     var p=i.p.xyz;
     let a=i.anchor.xyz;
     if mat==12. {
-        // Fit the exterior around the teaching chambers in section mode only.
-        if frame.view.x==1. {
-            p=a+(p-a)*vec3f(1.22,1.04,1.32)+vec3f(0.,.56,0.);
+        if frame.options.y>0. {
+            // The GLB has no rig. Deform the valve regions locally while
+            // keeping continuity with the surrounding tissue.
+            for(var j=4u;j<8u;j++){
+                let valve=frame.landmarks[j];
+                let d=p-valve.xyz;
+                let influence=1.-smoothstep(.12,1.35,length(d)/valve.w);
+                let opening=select(frame.beat.w,frame.beat.z,j>=6u);
+                p+=vec3f(d.x*.48,select(-.24,.17,j>=6u),-.15)*influence*opening;
+            }
         }
         let vent=1.-smoothstep(-1.8,1.3,p.y);
         let weight=1.-smoothstep(0.,3.8,p.y);
@@ -90,9 +97,26 @@ fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
         o=frame.options.z+frame.options.w*smoothstep(-5.,5.,x);
         c=0.;
     }
+    // Map each gated transit to the corresponding opening on this cutaway.
+    if frame.options.y>0. && data.w>0. {
+        let left=data.y==1.;
+        let atrium=frame.landmarks[select(0u,2u,left)].xyz;
+        let ventricle=frame.landmarks[select(1u,3u,left)].xyz;
+        let inlet=frame.landmarks[select(4u,5u,left)].xyz;
+        let outlet=frame.landmarks[select(6u,7u,left)].xyz;
+        let low=select(-2.55,-3.,left);
+        let mid=select(-.65,-.5,left);
+        let top=select(1.3,1.55,left);
+        var center=mix(ventricle,outlet,clamp((pos.y-low)/(select(.45,.6,left)-low),0.,1.));
+        if data.w==2. {
+            center=mix(ventricle,inlet,clamp((pos.y-low)/(mid-low),0.,1.));
+            if pos.y>mid { center=mix(inlet,atrium,clamp((pos.y-mid)/(top-mid),0.,1.)); }
+        }
+        p=center+vec3f(0.,0.,.22)+(p-pos.xyz)*.77;
+    }
     var clip=frame.vp*vec4f(p,1.);
     let thin=index!=0u && pos.w>.13 && hash(vec2f(k0,9.))<.64;
-    if frame.view.x!=2. && (!visible(c) || thin || (frame.view.x==1. && pos.w<.14)){clip=vec4f(2.,2.,2.,1.);}
+    if frame.view.x!=2. && ((frame.options.y>0. && data.w==0.) || !visible(c) || thin || (frame.view.x==1. && pos.w<.14)){clip=vec4f(2.,2.,2.,1.);}
     return Out(clip,vec4f(p,7.),vec4f(normal,o),vec4f(-1.,c,i.attrs.zw));
 }
 fn blood(o:f32)->vec3f{
@@ -112,15 +136,6 @@ fn blood(o:f32)->vec3f{
     let du=dpdx(uv);
     let dv=dpdy(uv);
     if mat==12. {
-        // The anterior opening is fixed in anatomical space as the camera orbits.
-        // Keep the posterior wall, apex, and great vessel roots.
-        if frame.view.x==1. {
-            let atria=length((p.xy-vec2f(0.,1.35))/vec2f(4.95,2.48));
-            let ventricles=length((p.xy-vec2f(1.1-.36*(p.y+2.5),-2.5))/vec2f(4.72,3.5));
-            let opening=min(atria,ventricles);
-            let cut=.35-.20*p.x+3.8*smoothstep(.88,1.18,opening);
-            if p.z>cut {discard;}
-        }
         let normal_tex=textureSampleLevel(heart_normal,heart_sampler,uv,0.).xyz*2.-1.;
         let s=cross(dy,n);
         let t=cross(n,dx);
@@ -142,11 +157,10 @@ fn blood(o:f32)->vec3f{
         base=textureSampleLevel(heart_color,heart_sampler,uv,0.).rgb;
         let roughness=textureSampleLevel(heart_surface,heart_sampler,uv,0.).g;
         gloss=.32*(1.-roughness*.72);
-        if frame.view.x==1. && !front {
-            // The GLB only supplies outer skin. Treat its exposed reverse as muscle.
-            let fibers=.035*sin(68.*p.y+12.*p.x+1.8*sin(p.x*4.));
-            base=vec3f(.55,.135,.12)+fibers+.06*(grain-.5);
-            gloss=.18;
+        if frame.options.y>0. && frame.view.y<8. {
+            let selected=frame.landmarks[u32(frame.view.y)];
+            let emphasis=1.-smoothstep(.25,1.18,distance(p,selected.xyz)/selected.w);
+            base+=vec3f(.03,.30,.26)*emphasis;
         }
     }else if mat==0. || mat>=13. {
         if !front{discard;}

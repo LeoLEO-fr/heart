@@ -17,6 +17,7 @@ pub struct Frame {
     pub view: [f32; 4],
     pub flow: [f32; 4],
     pub options: [f32; 4],
+    pub landmarks: [[f32; 4]; 8],
 }
 fn buffer<T: Pod>(d: &Device, data: &[T], usage: BufferUsages) -> Buffer {
     d.create_buffer_init(&util::BufferInitDescriptor {
@@ -114,6 +115,7 @@ fn pipeline(
 }
 
 struct Model {
+    cutaway: bool,
     level: Realism,
     group: BindGroup,
     heart: Geometry,
@@ -127,8 +129,9 @@ impl Model {
         bindings: &BindGroupLayout,
         a: &anatomy::Atlas,
         level: Realism,
+        cutaway: bool,
     ) -> Self {
-        let (mesh, textures) = crate::exterior::load(d, q, a, level);
+        let (mesh, textures) = crate::exterior::load(d, q, a, level, cutaway);
         let sampler = d.create_sampler(&SamplerDescriptor {
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
@@ -163,10 +166,11 @@ impl Model {
 
         let high = level == Realism::High;
         Self {
+            cutaway,
             level,
             group,
             heart: Geometry::new(d, mesh),
-            overview: high.then(|| Geometry::new(d, crate::exterior::overview())),
+            overview: (high && !cutaway).then(|| Geometry::new(d, crate::exterior::overview())),
         }
     }
 }
@@ -375,7 +379,8 @@ impl CallbackTrait for Draw {
         res: &mut CallbackResources,
     ) -> Vec<CommandBuffer> {
         let g = res.get_mut::<Gpu>().unwrap();
-        if g.model.as_ref().map(|m| m.level) != Some(self.realism) {
+        let cutaway = self.frame.options[1] > 0.;
+        if g.model.as_ref().map(|m| (m.level, m.cutaway)) != Some((self.realism, cutaway)) {
             if let Some(previous) = g.model.take()
                 && (previous.level == Realism::High) != (self.realism == Realism::High)
             {
@@ -388,9 +393,10 @@ impl CallbackTrait for Draw {
                 &g.bindings,
                 &g.atlas,
                 self.realism,
+                cutaway,
             ));
         }
-        if self.frame.view[0] != 2. {
+        if self.frame.view[0] != 2. && !cutaway {
             g.vessels[usize::from(self.detail)].get_or_insert_with(|| {
                 let mesh = if self.realism == Realism::High {
                     Mesh::realistic_vessels(&g.atlas, self.detail)
@@ -450,12 +456,12 @@ impl CallbackTrait for Draw {
         if micro {
             g.micro.draw(pass, 1)
         } else if mode == 1 {
-            if model.level == Realism::Low {
-                g.schematic_shell.draw(pass, 1);
+            if model.cutaway {
+                model.heart.draw(pass, 1)
             } else {
-                model.heart.draw(pass, 1);
+                g.schematic_shell.draw(pass, 1);
+                g.section.draw(pass, 1)
             }
-            g.section.draw(pass, 1)
         } else if !self.heart_detail {
             model
                 .overview
@@ -482,7 +488,7 @@ impl CallbackTrait for Draw {
                 },
             );
         }
-        if !micro {
+        if !micro && !model.cutaway {
             pass.set_pipeline(&g.solid);
             g.vessels[usize::from(self.detail)]
                 .as_ref()

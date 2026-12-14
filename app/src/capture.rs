@@ -5,6 +5,9 @@ use wgpu::*;
 #[test]
 #[ignore = "needs a Vulkan ICD"]
 fn capture() {
+    if std::env::var_os("PULSE_TEST_GREEK").is_some() {
+        crate::locale::select(crate::locale::Language::Greek).unwrap();
+    }
     let instance = Instance::new(&InstanceDescriptor {
         backends: Backends::VULKAN,
         ..Default::default()

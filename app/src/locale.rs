@@ -2,35 +2,74 @@
 use crate::preferences;
 use std::sync::{
     LazyLock,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicU8, Ordering},
 };
 
-static ENGLISH: LazyLock<AtomicBool> = LazyLock::new(|| {
-    AtomicBool::new(
-        std::env::args_os().any(|s| s == "--en") || preferences::load("language").trim() == "en",
-    )
+#[path = "greek.rs"]
+mod greek;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Language {
+    Russian,
+    English,
+    Greek,
+}
+use Language::*;
+impl Language {
+    pub const CHOICES: [(Self, &'static str); 3] = [
+        (Russian, "Русский"),
+        (English, "English"),
+        (Greek, "Ελληνικά"),
+    ];
+    fn from_code(code: &str) -> Self {
+        match code.trim() {
+            "en" => English,
+            "el" => Greek,
+            _ => Russian,
+        }
+    }
+    fn code(self) -> &'static str {
+        match self {
+            Russian => "ru",
+            English => "en",
+            Greek => "el",
+        }
+    }
+}
+static LANGUAGE: LazyLock<AtomicU8> = LazyLock::new(|| {
+    let lang = std::env::args_os()
+        .find_map(|arg| {
+            if arg == "--en" {
+                Some(English)
+            } else if arg == "--el" {
+                Some(Greek)
+            } else {
+                None
+            }
+        })
+        .unwrap_or_else(|| Language::from_code(&preferences::load("language")));
+    AtomicU8::new(lang as u8)
 });
-
-pub fn english() -> bool {
-    ENGLISH.load(Ordering::Relaxed)
+pub fn current() -> Language {
+    Language::CHOICES[LANGUAGE.load(Ordering::Relaxed) as usize].0
 }
-pub fn select(english: bool) -> std::io::Result<()> {
-    ENGLISH.store(english, Ordering::Relaxed);
-    preferences::save("language", if english { "en" } else { "ru" })
+pub fn select(lang: Language) -> std::io::Result<()> {
+    LANGUAGE.store(lang as u8, Ordering::Relaxed);
+    preferences::save("language", lang.code())
 }
-
 pub fn number(value: String) -> String {
-    if english() {
+    if current() == English {
         value
     } else {
         value.replace('.', ",")
     }
 }
 pub fn tr(key: &str) -> &str {
-    if english() {
-        return key;
+    match current() {
+        English => key,
+        Russian => russian(key),
+        Greek => greek::translate(key),
     }
-    russian(key)
 }
 
 fn russian(key: &str) -> &str {
@@ -320,9 +359,14 @@ fn russian(key: &str) -> &str {
 }
 #[cfg(test)]
 #[test]
-fn russian_anatomy_coverage() {
+fn anatomy_translation_coverage() {
     for p in anatomy::Atlas::build().parts {
         for key in [p.name.as_str(), p.info, p.direction] {
+            assert_ne!(
+                greek::translate(key),
+                key,
+                "Missing Greek translation for {key}"
+            );
             assert_ne!(russian(key), key, "Missing Russian translation for {key}");
         }
     }
@@ -330,11 +374,15 @@ fn russian_anatomy_coverage() {
 
 #[test]
 fn language_switch_changes_live_labels_and_persists() {
-    select(true).unwrap();
+    select(English).unwrap();
     assert_eq!(tr("Graphics quality"), "Graphics quality");
     assert_eq!(number("1.25".into()), "1.25");
     assert_eq!(preferences::load("language"), "en");
-    select(false).unwrap();
+    select(Greek).unwrap();
+    assert_eq!(tr("Heart section"), "Τομή καρδιάς");
+    assert_eq!(number("1.25".into()), "1,25");
+    assert_eq!(Language::from_code(&preferences::load("language")), Greek);
+    select(Russian).unwrap();
     assert_eq!(tr("Graphics quality"), "Качество графики");
     assert_eq!(number("1.25".into()), "1,25");
     assert_eq!(preferences::load("language"), "ru");
