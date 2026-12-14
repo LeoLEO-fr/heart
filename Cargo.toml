@@ -1,0 +1,11 @@
+[workspace]
+members = ["app", "anatomy", "simulation"]
+default-members = ["app"]
+resolver = "3"
+
+[workspace.dependencies]
+glam = "0.30"
+bytemuck = {version="1", features=["derive"]}
+
+[profile.dev]
+debug=0

@@ -1,0 +1,141 @@
+use anatomy::{Atlas, Kind, Part};
+
+/// Illustrative centreline speeds (cm/s) and pulse transmission.
+pub fn profile(p: &Part) -> (f32, f32) {
+    match p.kind {
+        Kind::Artery => (10. + 16. * p.radius, 0.85),
+        Kind::Vein => (7. + 10. * p.radius, 0.14),
+        Kind::Bed => (1.65, 0.03),
+        _ => (0., 0.),
+    }
+}
+use bytemuck::{Pod, Zeroable};
+use glam::Vec3;
+#[derive(Clone, Copy, Pod, Zeroable, Debug)]
+#[repr(C)]
+pub struct Segment {
+    pub start: [f32; 4], // xyz, radius
+    pub delta: [f32; 4], // displacement and reference travel time
+    pub data: [f32; 4],  // oxygen, change, circuit, id
+    pub gate: [f32; 4],  // valve group, pulsatility
+}
+#[derive(Clone, Copy, Pod, Zeroable, Debug)]
+#[repr(C)]
+pub struct Cell {
+    pub pos: [f32; 4],   // xyz, size
+    pub data: [f32; 4],  // oxygen, circuit, id, transit
+    pub state: [f32; 4], // segment index, segment progress, first, end
+}
+pub struct Blood {
+    pub segments: Vec<Segment>,
+    pub seeds: Vec<Cell>,
+}
+impl Blood {
+    pub fn new(a: &Atlas) -> Self {
+        let mut segments = Vec::new();
+        let mut seeds = Vec::new();
+        let n = a.systemic.len().max(a.pulmonary.len());
+        for i in 0..n {
+            let first = segments.len();
+            let sys = &a.systemic[i % a.systemic.len()];
+            let pulm = &a.pulmonary[(i * 137) % a.pulmonary.len()];
+            for route in [sys, pulm] {
+                for (j, &id) in route.iter().enumerate() {
+                    let p = &a.parts[id];
+                    let (speed, gate, pulse) = match p.kind {
+                        Kind::Transit if j == 0 => (38., 1., 0.),
+                        Kind::Transit => (26., 2., 0.),
+                        _ => {
+                            let (speed, pulse) = profile(p);
+                            (speed, 0., pulse)
+                        }
+                    };
+                    let steps = (p.points.len() - 1) as f32;
+                    for (k, pts) in p.points.windows(2).enumerate() {
+                        let d = pts[1] - pts[0];
+                        if d.length() < 0.00001 {
+                            continue;
+                        }
+                        let o = p.oxygen_at(k as f32 / steps);
+                        let data = [
+                            o,
+                            p.oxygen_at((k + 1) as f32 / steps) - o,
+                            p.circuit as f32,
+                            id as f32,
+                        ];
+                        segments.push(Segment {
+                            start: pts[0].extend(p.radius).to_array(),
+                            delta: d.extend(d.length() / speed).to_array(),
+                            data,
+                            gate: [gate, pulse, 0., 0.],
+                        });
+                    }
+                }
+            }
+            let end = segments.len();
+            let duration = segments[first..end].iter().map(|s| s.delta[3]).sum::<f32>();
+            let count = (duration * 0.68).ceil() as usize;
+            let mut k = first;
+            let mut time = 0.;
+            for j in 0..count {
+                let t = duration * (j as f32 + (i as f32 * 0.618034).fract()) / count as f32;
+                while k + 1 < end && time + segments[k].delta[3] < t {
+                    time += segments[k].delta[3];
+                    k += 1
+                }
+                let mut c = Cell {
+                    state: [
+                        k as f32,
+                        (t - time) / segments[k].delta[3],
+                        first as f32,
+                        end as f32,
+                    ],
+                    ..Cell::zeroed()
+                };
+                c.advance(&segments, [0.; 4]);
+                seeds.push(c);
+            }
+        }
+        Self { segments, seeds }
+    }
+}
+impl Cell {
+    pub fn center(self) -> Vec3 {
+        Vec3::from_slice(&self.pos)
+    }
+    // Keep in sync with flow.wgsl. The loop spends the remaining simulated
+    // time crossing as many short segments as necessary without cutting bends.
+    pub fn advance(&mut self, segments: &[Segment], flow: [f32; 4]) {
+        let [mut dt, pulse, eject, fill] = flow;
+        let [idx, mut t, first, end] = self.state;
+        let mut k = idx as usize;
+        while dt > 0. {
+            let s = segments[k];
+            let rate = match s.gate[0] as u32 {
+                1 => eject,
+                2 => fill,
+                _ => 1. + (pulse - 1.) * s.gate[1],
+            };
+            if rate <= 0. {
+                break;
+            }
+            let duration = s.delta[3] / rate;
+            if dt < (1. - t) * duration {
+                t += dt / duration;
+                break;
+            }
+            dt -= (1. - t) * duration;
+            t = 0.;
+            k += 1;
+            if k >= end as usize {
+                k = first as usize
+            }
+        }
+        let s = segments[k];
+        self.state = [k as f32, t, first, end];
+        self.pos = (Vec3::from_slice(&s.start) + Vec3::from_slice(&s.delta) * t)
+            .extend((s.start[3] * 0.26).clamp(0.055, 0.19))
+            .to_array();
+        self.data = [s.data[0] + s.data[1] * t, s.data[2], s.data[3], s.gate[0]];
+    }
+}

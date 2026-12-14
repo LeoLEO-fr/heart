@@ -1,0 +1,37 @@
+mod camera;
+#[cfg(test)]
+mod capture;
+mod renderer;
+mod ui;
+
+use eframe::{egui, egui_wgpu};
+
+fn main() -> eframe::Result {
+    let mut options = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280., 850.])
+            .with_min_inner_size([960., 660.]),
+        depth_buffer: 24,
+        multisampling: 4,
+        ..Default::default()
+    };
+    if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
+        setup.instance_descriptor.backends = wgpu::Backends::VULKAN.with_env();
+    }
+    eframe::run_native(
+        "Pulse Atlas  ·  Cardiovascular Simulator",
+        options,
+        Box::new(|cc| {
+            let state = cc.wgpu_render_state.as_ref().expect("wgpu required");
+            let (app, gpu) = ui::Atlas::new(
+                &cc.egui_ctx,
+                &state.device,
+                state.target_format,
+                &state.adapter,
+            );
+            state.renderer.write().callback_resources.insert(gpu);
+            Ok(Box::new(app))
+        }),
+    )
+}

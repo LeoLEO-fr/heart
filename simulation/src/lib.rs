@@ -1,0 +1,89 @@
+pub mod blood;
+mod ecg;
+mod heart;
+pub use blood::Cell;
+pub use ecg::*;
+pub use heart::*;
+
+#[derive(Clone, Copy)]
+pub struct Params {
+    pub hr: f32,
+    pub sv: f32,
+    pub diameter: f32,
+    pub speed: f32,
+    pub systolic_ref: f32,
+    pub diastolic_ref: f32,
+}
+impl Default for Params {
+    fn default() -> Self {
+        Self {
+            hr: 72.,
+            sv: 70.,
+            diameter: 1.,
+            speed: 1.,
+            systolic_ref: 120.,
+            diastolic_ref: 80.,
+        }
+    }
+}
+impl Params {
+    pub fn output(self) -> f32 {
+        self.hr * self.sv / 1000.
+    }
+    pub fn velocity(self) -> f32 {
+        self.output() * 1000. / 60. / (std::f32::consts::PI * (1.18 * self.diameter).powi(2))
+    }
+    pub fn pressure(self) -> (f32, f32) {
+        // Reference resistance split between fixed and adjustable vessels.
+        let resistance = 0.85 + 0.15 / self.diameter.powi(4);
+        let mean =
+            (self.systolic_ref + 2. * self.diastolic_ref) / 3. * self.output() / 5.04 * resistance;
+        let pp = (self.systolic_ref - self.diastolic_ref) * self.sv / 70.;
+        (mean + 2. * pp / 3., mean - pp / 3.)
+    }
+}
+pub struct Sim {
+    pub params: Params,
+    pub beat: Beat,
+    pub history: History,
+    pub paused: bool,
+    travel: f32,
+    steady: f32,
+}
+impl Default for Sim {
+    fn default() -> Self {
+        let params = Params::default();
+        Self {
+            params,
+            beat: Beat { phase: 0. },
+            history: History::new(params.hr),
+            paused: false,
+            travel: 0.,
+            steady: 0.,
+        }
+    }
+}
+impl Sim {
+    pub fn microscopic_distance(&self, p: &anatomy::Part) -> f32 {
+        let (speed, transmission) = blood::profile(p);
+        (self.steady + transmission * (self.travel - self.steady)) * speed / 29.
+    }
+    pub fn tick(&mut self, elapsed: f32) -> [f32; 4] {
+        let p = self.params;
+        let dt = if self.paused {
+            0.
+        } else {
+            elapsed.min(0.1) * p.speed
+        };
+        self.beat.phase = (self.beat.phase + dt * p.hr / 60.).fract();
+        self.history.advance(self.beat.phase, p.hr, dt);
+        let [_, _, out, inlet] = self.beat.motion(p.sv);
+        let press = p.pressure();
+        let amplitude = ((press.0 - press.1) / (press.0 + 2. * press.1) * 3.).clamp(0., 0.9);
+        let pulse = 1. + amplitude * (out / 0.30 - 1.);
+        let travel = dt * p.output() / 5.04 / p.diameter.powi(2);
+        self.travel += travel * pulse * 4.;
+        self.steady += travel * 4.;
+        [travel, pulse, out / 0.30, inlet / 0.535]
+    }
+}

@@ -1,0 +1,274 @@
+use crate::{
+    camera::{Camera, Pose, screen},
+    renderer::{Draw, Frame, Gpu},
+};
+use anatomy::{self as an, Id, Kind, v};
+use eframe::{egui::*, egui_wgpu};
+use simulation::{Cell, Sim, blood::Blood};
+use std::{sync::Arc, time::Instant};
+mod panels;
+mod viewport;
+mod widgets;
+use widgets::*;
+
+const BG: Color32 = Color32::from_rgb(12, 19, 30);
+const TILE: Color32 = Color32::from_rgb(20, 31, 46);
+const EDGE: Color32 = Color32::from_rgb(36, 51, 69);
+const WHITE: Color32 = Color32::from_rgb(231, 239, 250);
+const SUB: Color32 = Color32::from_rgb(147, 167, 191);
+const TEAL: Color32 = Color32::from_rgb(59, 223, 199);
+const RED: Color32 = Color32::from_rgb(255, 87, 105);
+const BLUE: Color32 = Color32::from_rgb(78, 154, 255);
+const ACTIVE: Color32 = Color32::from_rgb(19, 57, 61);
+const MODES: [&str; 3] = ["Anatomy", "Heart section", "Microscopy"];
+
+pub struct Atlas {
+    anatomy: an::Atlas,
+    blood: Arc<Blood>,
+    camera: Camera,
+    sim: Sim,
+    last: Instant,
+    mode: usize,
+    selected: Id,
+    circuit: u8,
+    isolate: bool,
+    labels: bool,
+    references: bool,
+    cells: bool,
+    presentation: bool,
+    reset: bool,
+    following: bool,
+    guide: Cell,
+    history: usize,
+    backend: String,
+    software: bool,
+    extra: bool,
+    detail: bool,
+}
+impl Atlas {
+    pub fn new(
+        ctx: &Context,
+        d: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        adapter: &wgpu::Adapter,
+    ) -> (Self, Gpu) {
+        let anatomy = an::Atlas::build();
+        let blood = Arc::new(Blood::new(&anatomy));
+        let compute = adapter
+            .get_downlevel_capabilities()
+            .flags
+            .contains(wgpu::DownlevelFlags::COMPUTE_SHADERS)
+            && d.limits().max_storage_buffers_per_shader_stage >= 2
+            && size_of_val(blood.segments.as_slice())
+                <= d.limits().max_storage_buffer_binding_size as usize
+            && std::env::var_os("PULSE_CPU").is_none();
+        let gpu = Gpu::new(d, format, &anatomy, blood.clone(), compute);
+        let backend = format!(
+            "{:?}  /  {} tracers",
+            adapter.get_info().backend,
+            if !compute {
+                "CPU"
+            } else if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+                "software compute"
+            } else {
+                "GPU"
+            }
+        );
+        let mut style = Style {
+            visuals: Visuals::dark(),
+            ..Default::default()
+        };
+        style.visuals.panel_fill = BG;
+        style.visuals.override_text_color = Some(WHITE);
+        style.visuals.selection.bg_fill = ACTIVE;
+        style.visuals.widgets.hovered.bg_fill = EDGE;
+        style.visuals.widgets.inactive.bg_fill = TILE;
+        style.visuals.widgets.inactive.weak_bg_fill = TILE;
+        style.visuals.widgets.hovered.weak_bg_fill = EDGE;
+        style.visuals.extreme_bg_color = TILE;
+        style.spacing.item_spacing = vec2(8., 6.);
+        ctx.set_style(style);
+        let mut fonts = FontDefinitions::default();
+        fonts
+            .families
+            .get_mut(&FontFamily::Proportional)
+            .unwrap()
+            .insert(1, "Hack".to_owned());
+        ctx.set_fonts(fonts);
+        let guide = blood.seeds[0];
+        (
+            Self {
+                anatomy,
+                blood,
+                camera: Camera::new(Self::home(0)),
+                sim: Sim::default(),
+                last: Instant::now(),
+                mode: 0,
+                selected: an::AORTA,
+                circuit: 0,
+                isolate: false,
+                labels: true,
+                references: true,
+                cells: true,
+                presentation: false,
+                reset: false,
+                following: false,
+                guide,
+                history: 5,
+                backend,
+                software: adapter.get_info().device_type == wgpu::DeviceType::Cpu && !cfg!(test),
+                extra: false,
+                detail: true,
+            },
+            gpu,
+        )
+    }
+    fn home(mode: usize) -> Pose {
+        match mode {
+            1 => Pose::front(v(0.6, 0.6, 0.), 29.),
+            2 => Pose::front(v(0., 0., 0.), 12.),
+            _ => Pose::front(v(0., 0.8, 0.), 62.),
+        }
+    }
+    fn switch(&mut self, mode: usize) {
+        self.following = false;
+        if mode == 2 && !self.anatomy.parts[self.selected].vessel() {
+            self.selected = match self.selected {
+                an::RA | an::TRICUSPID => self.anatomy.named("Superior vena cava"),
+                an::RV | an::PULMONIC => self.anatomy.named("Pulmonary trunk"),
+                an::LA | an::MITRAL => self.anatomy.named("Left superior pulmonary vein"),
+                an::LEFT_LUNG | an::RIGHT_LUNG => self.anatomy.named("Alveolar capillaries"),
+                _ => an::AORTA,
+            };
+        }
+        if mode == 2 && self.mode != 2 {
+            self.camera.now = Pose::front(v(0., 0., 0.), 28.);
+        } else if self.mode == 2 && mode != 2 {
+            self.camera.now = Pose::front(self.anatomy.parts[self.selected].center, 4.);
+        }
+        if mode == 1 && self.selected >= 8 {
+            self.selected = an::LV
+        }
+        self.mode = mode;
+        self.camera.goal = Self::home(mode);
+        self.circuit = 0;
+        self.isolate = false;
+    }
+    fn focus(&mut self, id: Id) {
+        self.following = false;
+        self.selected = id;
+        if self.mode == 2 {
+            return;
+        }
+        let p = &self.anatomy.parts[id];
+        if self.isolate && self.circuit != p.circuit {
+            self.isolate = false
+        }
+        if id == 8 || id == 9 {
+            self.mode = 0;
+            self.references = true
+        }
+        if id < 8 {
+            self.mode = 1
+        } else if p.vessel() && (p.radius < 0.52 || p.center.length() > 14.) {
+            self.mode = 0
+        }
+        let dist = if id < 8 {
+            18.
+        } else if p.kind == Kind::Lung {
+            44.
+        } else {
+            (p.length * 1.9).clamp(4., 54.)
+        };
+        self.camera.goal = Pose::front(p.center, dist);
+    }
+    fn reset_sim(&mut self) {
+        self.sim = Sim::default();
+        self.reset = true;
+        self.following = false;
+        self.guide = self.blood.seeds[0];
+    }
+    pub(crate) fn render(&mut self, ctx: &Context, dt: f32) {
+        if ctx.input(|i| i.key_pressed(Key::Space)) {
+            self.sim.paused = !self.sim.paused
+        }
+        if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.presentation = false;
+            self.following = false
+        }
+        if ctx.input(|i| i.key_pressed(Key::F)) {
+            self.presentation = !self.presentation
+        }
+        CentralPanel::default().frame(egui_frame()).show(ctx, |ui| {
+            let all = ui.max_rect();
+            let top = all.top() + if self.presentation { 0. } else { 66. };
+            let right = all.right()
+                - if self.presentation {
+                    0.
+                } else {
+                    (all.width() * 0.234).clamp(288., 354.)
+                };
+            let bottom = all.bottom()
+                - if self.presentation {
+                    0.
+                } else {
+                    (all.height() * 0.183).clamp(126., 190.)
+                };
+            let view = Rect::from_min_max(pos2(all.left(), top), pos2(right, bottom));
+            if !self.presentation {
+                self.nav(ui, Rect::from_min_max(all.min, pos2(all.right(), top)));
+                let side = Rect::from_min_max(pos2(right, top), all.max);
+                ui.scope_builder(
+                    UiBuilder::new().max_rect(side.shrink2(vec2(0., 1.))),
+                    |ui| {
+                        ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.sidebar(ui, side.width()));
+                    },
+                );
+                line(ui, side.left_top(), side.left_bottom(), EDGE);
+            }
+            let flow = self.sim.tick(dt);
+            self.guide.advance(&self.blood.segments, flow);
+            self.viewport(ui, view, dt, flow);
+            if !self.presentation {
+                self.monitor(
+                    ui,
+                    Rect::from_min_max(view.left_bottom(), pos2(right, all.bottom())),
+                )
+            }
+        });
+    }
+}
+fn egui_frame() -> eframe::egui::Frame {
+    eframe::egui::Frame::NONE.fill(BG)
+}
+impl eframe::App for Atlas {
+    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        let now = Instant::now();
+        let dt = (now - self.last).as_secs_f32().min(0.1);
+        self.last = now;
+        self.render(ctx, dt);
+        let settled = self.camera.settled();
+        if !self.sim.paused || !settled {
+            ctx.request_repaint();
+        } else {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
+    }
+}
+#[cfg(test)]
+impl Atlas {
+    pub fn check_mode(&self, idx: usize) {
+        if idx == 4 {
+            assert_eq!(self.circuit, 2);
+            assert!(self.isolate && self.sim.paused);
+            assert!(self.sim.params.hr > 90.);
+        } else {
+            assert_eq!(self.mode, idx % 3);
+        }
+        if idx == 3 {
+            assert_eq!(self.camera.goal.distance, 310.)
+        }
+    }
+}

@@ -1,0 +1,60 @@
+# Pulse Atlas
+
+A native, offline educational simulator of pulmonary and systemic circulation. The application uses Rust, wgpu, Vulkan, WGSL, glam, and egui through eframe. All geometry and shaders ship inside the binary. The schematic anatomy, hemodynamics, and synthetic ECG are intended for teaching. They have no clinical or diagnostic use.
+
+![Pulse Atlas anatomy, heart section, microscopy and pulmonary circulation](docs/Preview.png)
+
+## Launch
+
+The prebuilt **Linux x86-64** executable requires glibc 2.39 or newer, a graphical X11 or Wayland session, libxkbcommon, the Vulkan loader, and a working Vulkan driver. Extract the archive and run `./pulse-atlas`. If needed, use `chmod +x pulse-atlas` first. The app expects an adapter capable of 4× MSAA and a depth attachment. Development and testing used stable Rust 1.100.1. On a system with an older glibc, build locally.
+
+From the workspace root with stable Rust, Cargo, a C linker, and desktop graphics drivers installed, run
+
+```sh
+cargo run --release --locked
+```
+
+Cargo fetches dependencies on the first build. There is no server, runtime asset download, browser, or Tokio runtime. Vulkan is the default backend. The standard wgpu environment override `WGPU_BACKEND` is honored for troubleshooting. Set `PULSE_CPU=1` to test CPU particle updates while keeping the wgpu renderer. Software Vulkan is suitable for testing but can be slow.
+
+## Explore
+
+1. **Anatomy** opens on the thorax in anterior view. The patient's right is on the viewer's left. Choose Full body, Thorax, or Heart, or drag to orbit, right/middle-drag to pan and scroll to zoom. The target button recenters. The callout button hides labels.
+2. Click a vessel, organ or label to inspect it. Double-click to focus. The Anatomy menu lists a representative of each named structure. Repeated branches can be selected individually in the viewport. The side panel scrolls on short displays.
+3. **Systemic** or **Pulmonary** emphasizes a circuit. **Isolate** hides the other circuit. **Combined** restores both. **Follow flow** tracks one circulating tracer through both loops. Drag to stop following.
+4. **Heart section** exposes the chambers, moving valves and support cords. Select a label, slow time, and compare valve motion with the ECG. Try the Cells toggle for a clearer view of the chamber lining.
+5. Select a vessel and choose **Microscopy**. The cutaway uses its oxygen state, velocity profile, and diameter multiplier. The arrow shows the projected downstream direction. Try Alveolar capillaries and Tissue capillaries to compare oxygen gain and loss. Locate vessel returns to the anatomical location.
+6. **More** reveals linked controls and reference pressures. Adjusting cardiac output changes stroke volume at the current heart rate. Adjusting velocity changes vessel caliber. The circular arrow resets physiology and particles. Space pauses or resumes. F toggles presentation mode and Escape exits presentation or tracking.
+7. Choose 3, 5 or 8 seconds of ECG history. Hover over the chart for wave definitions. ECG amplitude is normalized.
+
+See [MODEL.md](MODEL.md) for formulas, parameter limits, validation, and simplifying assumptions.
+
+## Workspace
+
+| Path | Responsibility |
+| --- | --- |
+| anatomy/src | Named structures, directed paths, reference surfaces, vessel tubes, cutaway and cell geometry |
+| simulation/src | Cardiac timing, pressure and flow relationships, ECG buffer and reference cell integrator |
+| app/src | Window, device, shaders, camera, UI, draw passes and offscreen integration test |
+| anatomy/examples/export.rs | Blender-compatible export of resting meshes |
+
+The macro renderer stores indexed meshes and cell buffers on the device. It switches between two network resolutions with hysteresis and uses lower geometry detail on software adapters. A compute dispatch updates one entry per tracer before the instanced draw. The CPU integrates a single guide for camera tracking without GPU readback. The fallback handles limited storage/compute capabilities. Microscopic cells use analytic vertex animation. Only the integration test copies GPU state back for comparison.
+
+## Blender
+
+```sh
+cargo run --locked -p anatomy --example export
+```
+
+Import the resulting Wavefront files from `target/atlas/` with Blender's OBJ importer. Keep `atlas.mtl` beside the files. Use Y up, negative Z forward and scale 0.01 for the centimeter-scale body and heart. Import the heart section separately from the intact body. The cell and lumen are separate illustrative local spaces. Enable split by group if desired. Materials are approximate. Meshes are open at vessel ends and section planes, and can intersect. They are unsuitable for 3D printing or fluid meshing without additional processing. This is a one-way mesh export. The procedural Rust sources define the animated structures, graph connectivity and motion anchors.
+
+## Verification
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo test --locked capture -- --ignored --nocapture
+SMALL=1 PULSE_CPU=1 cargo test --locked capture -- --ignored
+```
+
+The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider and pause, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same five PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.

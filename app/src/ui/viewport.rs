@@ -1,0 +1,437 @@
+use super::*;
+impl Atlas {
+    fn visible(&self, p: &an::Part) -> bool {
+        (!self.isolate || self.circuit == 0 || self.circuit == p.circuit)
+            && (p.kind != Kind::Lung || (self.mode == 0 && self.references))
+    }
+    fn pick(&self, r: Rect, mouse: Pos2) -> Option<Id> {
+        let pose = self.camera.now;
+        let vp = pose.vp(r);
+        let mut best = f32::MAX;
+        let mut result = None;
+        for (i, p) in self.anatomy.parts.iter().enumerate() {
+            if !self.visible(p) || p.kind == Kind::Transit {
+                continue;
+            }
+            let mut probe = |x: glam::Vec3, radius: f32| {
+                let Some(center) = screen(vp, r, x) else {
+                    return;
+                };
+                let d = pose.eye().distance(x);
+                let px = radius * r.height() / (0.685 * d);
+                let dist = mouse.distance(center);
+                if dist > px + 5. {
+                    return;
+                }
+                let valve_bias = if self.mode == 1 && matches!(p.kind, Kind::Inlet | Kind::Outlet) {
+                    2.
+                } else {
+                    0.
+                };
+                let score = if p.kind == Kind::Lung {
+                    5000. + dist
+                } else {
+                    (dist / (px + 5.)).powi(2) * 4. + d - radius - valve_bias
+                };
+                if score < best {
+                    best = score;
+                    result = Some(i)
+                }
+            };
+            if p.vessel() {
+                if self.mode == 1 && p.radius < 0.52 {
+                    continue;
+                }
+                for pair in p.points.windows(2) {
+                    let (Some(u), Some(w)) = (screen(vp, r, pair[0]), screen(vp, r, pair[1]))
+                    else {
+                        continue;
+                    };
+                    let segment = w - u;
+                    let t =
+                        ((mouse - u).dot(segment) / segment.length_sq().max(0.00001)).clamp(0., 1.);
+                    let point = pair[0].lerp(pair[1], t);
+                    if self.mode == 1 && point.y < 1.1 && point.x.abs() < 5.4 && point.z > 0. {
+                        continue;
+                    }
+                    probe(point, p.radius * self.sim.params.diameter)
+                }
+            } else {
+                probe(p.center, p.axes.x)
+            }
+        }
+        result
+    }
+    pub(super) fn viewport(&mut self, ui: &mut Ui, r: Rect, dt: f32, flow: [f32; 4]) {
+        let resp = ui.interact(r, ui.id().with("viewport"), Sense::click_and_drag());
+        self.camera.update(&resp, dt);
+        if resp.dragged() {
+            self.following = false
+        }
+        if resp.clicked()
+            && self.mode != 2
+            && let Some(id) = resp.interact_pointer_pos().and_then(|p| self.pick(r, p))
+        {
+            self.selected = id;
+            self.following = false;
+            if resp.double_clicked() {
+                self.focus(id)
+            }
+        }
+        if self.following {
+            let id = self.guide.data[2] as usize;
+            self.selected = id;
+            self.camera.goal.center = self.guide.center();
+            self.camera.goal.distance = 27.;
+        }
+        let pose = self.camera.now;
+        let part = &self.anatomy.parts[self.selected];
+        let beat = self.sim.beat.motion(self.sim.params.sv);
+        let frame = Frame {
+            vp: pose.vp(r).to_cols_array_2d(),
+            eye: pose.eye().extend(r.aspect_ratio()).to_array(),
+            beat,
+            view: [
+                self.mode as f32,
+                self.selected as f32,
+                self.circuit as f32,
+                self.isolate as u8 as f32,
+            ],
+            flow,
+            options: [
+                self.sim.params.diameter,
+                self.sim.microscopic_distance(part),
+                part.oxygen,
+                part.oxygen_at(1.) - part.oxygen,
+            ],
+        };
+        if self.software || pose.distance > 120. {
+            self.detail = false
+        } else if pose.distance < 105. {
+            self.detail = true
+        }
+        ui.painter().add(egui_wgpu::Callback::new_paint_callback(
+            r,
+            Draw {
+                frame,
+                detail: self.detail,
+                reset: std::mem::take(&mut self.reset),
+                references: self.references,
+                show_cells: self.cells,
+            },
+        ));
+        ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
+            ui.set_clip_rect(r);
+            if self.mode != 2 && self.labels && !self.following {
+                self.annotations(ui, r)
+            }
+            if self.presentation {
+                if button(
+                    ui,
+                    box_at(r.right_top() + vec2(-115., 18.), 98., 30.),
+                    "Exit   [F]",
+                    false,
+                ) {
+                    self.presentation = false
+                }
+                return;
+            }
+            if self.mode != 2 {
+                let mut x = 20.;
+                for (i, (s, w)) in [("Combined", 94.), ("Systemic", 86.), ("Pulmonary", 96.)]
+                    .into_iter()
+                    .enumerate()
+                {
+                    if button(
+                        ui,
+                        box_at(r.min + vec2(x, 18.), w, 32.),
+                        s,
+                        self.circuit == i as u8,
+                    ) {
+                        self.circuit = i as u8;
+                        self.following = false;
+                        if i > 0 && self.anatomy.parts[self.selected].circuit != self.circuit {
+                            self.selected = if i == 2 { an::RV } else { an::LV }
+                        }
+                        if i == 0 {
+                            self.isolate = false
+                        }
+                    }
+                    x += 5. + w;
+                }
+                if self.circuit != 0
+                    && button(
+                        ui,
+                        box_at(r.min + vec2(x, 18.), 76., 32.),
+                        "Isolate",
+                        self.isolate,
+                    )
+                {
+                    self.isolate = !self.isolate
+                }
+                if button(
+                    ui,
+                    box_at(r.right_top() + vec2(-145., 18.), 125., 32.),
+                    if self.following {
+                        "Stop following"
+                    } else {
+                        "Follow flow  →"
+                    },
+                    self.following,
+                ) {
+                    self.following = !self.following;
+                    if self.following {
+                        self.mode = 0;
+                        self.circuit = 0;
+                        self.isolate = false;
+                        self.cells = true;
+                    }
+                }
+            } else {
+                left(
+                    ui,
+                    r.min + vec2(23., 30.),
+                    &self.anatomy.parts[self.selected].name,
+                    19.,
+                    WHITE,
+                );
+                left(
+                    ui,
+                    r.min + vec2(23., 55.),
+                    "Longitudinal cutaway   /   Relative cell scale",
+                    13.,
+                    SUB,
+                );
+                right(
+                    ui,
+                    r.right_top() + vec2(-25., 31.),
+                    format!(
+                        "Flow   {:.2}× aortic reference",
+                        simulation::blood::profile(&self.anatomy.parts[self.selected]).0 / 29.
+                            * self.sim.params.velocity()
+                            / simulation::Params::default().velocity()
+                    ),
+                    15.,
+                    TEAL,
+                );
+            }
+            if self.following
+                && let Some(pt) = screen(pose.vp(r), r, self.guide.center())
+            {
+                ui.painter().circle_stroke(pt, 10., (1.6, TEAL));
+                left(
+                    ui,
+                    pt + vec2(17., 0.),
+                    &self.anatomy.parts[self.selected].name,
+                    14.,
+                    WHITE,
+                );
+            }
+            for (i, (name, tip)) in [
+                ("plus", "Zoom in"),
+                ("minus", "Zoom out"),
+                ("target", "Recenter"),
+                ("labels", "Toggle labels"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if self.mode == 2 && i == 3 {
+                    break;
+                }
+                let rect = box_at(
+                    r.right_bottom() + vec2(-55., -218. + i as f32 * 41.),
+                    35.,
+                    35.,
+                );
+                let res = hit(ui, rect, name).on_hover_text(tip);
+                tile(ui, rect, if res.hovered() { EDGE } else { TILE });
+                icon(
+                    ui,
+                    rect.center(),
+                    name,
+                    if i == 3 && self.labels { TEAL } else { WHITE },
+                );
+                if res.clicked() {
+                    match i {
+                        0 => {
+                            self.camera.goal.distance = (self.camera.goal.distance / 1.35).max(0.4)
+                        }
+                        1 => {
+                            self.camera.goal.distance = (self.camera.goal.distance * 1.35).min(650.)
+                        }
+                        2 => {
+                            self.following = false;
+                            self.camera.goal = Self::home(self.mode)
+                        }
+                        _ => self.labels = !self.labels,
+                    }
+                }
+            }
+            let mut x = 23.;
+            if self.mode == 0 {
+                for (s, w, d) in [
+                    ("Full body", 80., 310.),
+                    ("Thorax", 72., 62.),
+                    ("Heart", 66., 29.),
+                ] {
+                    if button(
+                        ui,
+                        box_at(r.left_bottom() + vec2(x, -50.), w, 30.),
+                        s,
+                        (self.camera.goal.distance - d).abs() < 0.1,
+                    ) {
+                        self.following = false;
+                        self.camera.goal =
+                            Pose::front(v(0., if d > 200. { -40. } else { 0.8 }, 0.), d);
+                    }
+                    x += w + 5.;
+                }
+            }
+            if self.mode == 2 {
+                left(
+                    ui,
+                    r.left_bottom() + vec2(x, -34.),
+                    "Red blood cells    /    Vessel wall",
+                    14.,
+                    SUB,
+                );
+                if let (Some(a), Some(b)) = (
+                    screen(pose.vp(r), r, v(-2., 0., 0.)),
+                    screen(pose.vp(r), r, v(2., 0., 0.)),
+                ) {
+                    let dir = (b - a).normalized();
+                    if (b - a).length() > 1. {
+                        let c = r.center_top() + vec2(0., 54.);
+                        ui.painter().arrow(c - dir * 38., dir * 76., (1.7, TEAL));
+                    }
+                }
+            }
+            for (s, c, dx) in [("Oxygen-rich", RED, 252.), ("Oxygen-poor", BLUE, 130.)] {
+                let p = r.right_bottom() - vec2(dx, 34.);
+                ui.painter().circle_filled(p, 4., c);
+                left(ui, p + vec2(11., 0.), s, 13., WHITE);
+            }
+            if r.width() > 860. && self.mode == 0 {
+                tile(
+                    ui,
+                    Rect::from_center_size(r.center_bottom() - vec2(0., 34.), vec2(305., 28.)),
+                    Color32::from_rgba_unmultiplied(10, 18, 31, 208),
+                );
+                txt(
+                    ui,
+                    r.center_bottom() - vec2(0., 34.),
+                    Align2::CENTER_CENTER,
+                    "Drag to orbit   ·   Right-drag to pan   ·   Scroll to zoom",
+                    12.,
+                    SUB,
+                );
+            }
+        });
+    }
+    fn annotations(&mut self, ui: &Ui, r: Rect) {
+        let pose = self.camera.now;
+        let vp = pose.vp(r);
+        let full = pose.distance > 155.;
+        let cut = self.mode == 1;
+        let list = if cut {
+            vec![
+                (an::RA, -1., 0.33),
+                (an::TRICUSPID, -1., 0.48),
+                (an::RV, -1., 0.69),
+                (an::PULMONIC, -1., 0.19),
+                (an::LA, 1., 0.33),
+                (an::MITRAL, 1., 0.48),
+                (an::LV, 1., 0.69),
+                (an::AORTIC, 1., 0.19),
+            ]
+        } else if full {
+            vec![
+                (self.anatomy.named("Common carotid artery"), -1., 0.2),
+                (an::RIGHT_LUNG, -1., 0.33),
+                (self.anatomy.named("Femoral artery"), -1., 0.65),
+                (an::LV, 1., 0.34),
+                (self.anatomy.named("Abdominal aorta"), 1., 0.48),
+            ]
+        } else {
+            vec![
+                (self.anatomy.named("Superior vena cava"), -1., 0.23),
+                (an::RIGHT_LUNG, -1., 0.42),
+                (an::RV, -1., 0.66),
+                (an::AORTA, 1., 0.21),
+                (self.anatomy.named("Left pulmonary artery"), 1., 0.4),
+                (an::LV, 1., 0.62),
+            ]
+        };
+        for (id, s, h) in list {
+            let part = &self.anatomy.parts[id];
+            if !self.visible(part) {
+                continue;
+            }
+            let Some(point) = screen(vp, r, part.center) else {
+                continue;
+            };
+            if !r.shrink(54.).contains(point) {
+                continue;
+            }
+            let y = r.top() + h * r.height();
+            let x = if s < 0. {
+                r.left() + 25.
+            } else {
+                r.right() - if h > 0.58 { 65. } else { 25. }
+            };
+            let layout = ui.painter().layout_no_wrap(
+                part.name.clone(),
+                FontId::proportional(if r.width() < 830. { 12.5 } else { 14. }),
+                WHITE,
+            );
+            let rect = Rect::from_center_size(
+                pos2(x - s * (layout.size().x * 0.5 + 11.), y),
+                layout.size() + vec2(22., 13.),
+            );
+            let start = if s < 0. {
+                rect.right_center()
+            } else {
+                rect.left_center()
+            };
+            if (start.x - point.x) * s < 12. {
+                continue;
+            }
+            let elbow = pos2(point.x + (start.x - point.x) * 0.43, y);
+            let res = hit(ui, rect, id);
+            let active = id == self.selected || res.hovered();
+            let c = if active {
+                TEAL
+            } else {
+                Color32::from_rgb(125, 155, 178)
+            };
+            ui.painter()
+                .add(Shape::line(vec![start, elbow, point], (1., c)));
+            ui.painter().circle_filled(point, 3., c);
+            ui.painter()
+                .circle_stroke(point, 6., (1., c.gamma_multiply(0.7)));
+            tile(
+                ui,
+                rect,
+                if active {
+                    ACTIVE
+                } else {
+                    Color32::from_rgba_unmultiplied(15, 26, 41, 240)
+                },
+            );
+            ui.painter().rect_stroke(
+                rect,
+                7,
+                (1., if active { TEAL } else { EDGE }),
+                StrokeKind::Inside,
+            );
+            ui.painter().galley(rect.min + vec2(11., 6.), layout, WHITE);
+            if res.clicked() {
+                self.selected = id
+            }
+            if res.double_clicked() {
+                self.focus(id)
+            }
+        }
+    }
+}

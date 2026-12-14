@@ -1,0 +1,95 @@
+use anatomy::{Atlas, Kind};
+use simulation::*;
+#[test]
+fn units_and_calibration() {
+    let mut p = Params::default();
+    assert_eq!(p.output(), 5.04);
+    assert!((p.velocity() - 19.2).abs() < 0.1);
+    let (s, d) = p.pressure();
+    assert!((s - 120.).abs() < 0.001 && (d - 80.).abs() < 0.001);
+    let speed = p.velocity();
+    p.diameter = 0.8;
+    assert!((p.velocity() - speed / 0.64).abs() < 0.001);
+    assert!(p.pressure().1 > d);
+    p.hr = 100.;
+    p.sv = 80.;
+    assert_eq!(p.output(), 8.);
+}
+#[test]
+fn valves_are_exclusive_and_synchronized() {
+    for k in 0..1000 {
+        let b = Beat {
+            phase: k as f32 / 1000.,
+        };
+        let [_, _, out, inlet] = b.motion(70.);
+        assert_eq!(out * inlet, 0.);
+    }
+    let b = Beat { phase: 0.45 };
+    assert_eq!(b.motion(70.)[2], 1.);
+    assert!(b.motion(90.)[1] > b.motion(60.)[1]);
+    assert!(ecg(0.083) > 0.1 && ecg(0.234) > 0.99 && ecg(0.26) < 0. && ecg(0.512) > 0.22);
+}
+#[test]
+fn clock_and_pause() {
+    let mut sim = Sim::default();
+    sim.params.hr = 90.;
+    sim.params.speed = 0.5;
+    for _ in 0..100 {
+        sim.tick(0.01);
+    }
+    assert!((sim.beat.phase - 0.75).abs() < 0.001);
+    let history = sim.history.samples.clone();
+    let phase = sim.beat.phase;
+    sim.paused = true;
+    assert_eq!(sim.tick(0.1)[0], 0.);
+    assert_eq!(sim.history.samples, history);
+    assert_eq!(sim.beat.phase, phase);
+    sim.paused = false;
+    for _ in 0..1600 {
+        sim.tick(0.01);
+    }
+    assert_eq!(sim.history.samples.len(), HISTORY);
+    assert_eq!(
+        sim.history
+            .samples
+            .iter()
+            .zip(sim.history.samples.iter().skip(1))
+            .filter(|(x, y)| **x < 0.65 && **y >= 0.65)
+            .count(),
+        12
+    );
+}
+#[test]
+fn tracers_traverse_both_loops() {
+    let a = Atlas::build();
+    let b = blood::Blood::new(&a);
+    println!(
+        "{} parts, {} systemic and {} pulmonary paths, {} segments, {} particles",
+        a.parts.len(),
+        a.systemic.len(),
+        a.pulmonary.len(),
+        b.segments.len(),
+        b.seeds.len()
+    );
+    let mut sim = Sim::default();
+    let mut c = b.seeds[0];
+    let mut ids = Vec::new();
+    let mut oxygen = Vec::new();
+    for _ in 0..9000 {
+        c.advance(&b.segments, sim.tick(0.01));
+        let p = &a.parts[c.data[2] as usize];
+        if ids.last() != Some(&c.data[2]) {
+            ids.push(c.data[2]);
+            if p.kind == Kind::Bed {
+                oxygen.push(c.data[0])
+            }
+        }
+        assert!((0.0..=1.).contains(&c.data[0]));
+        if ids.len() > 1 && ids[0] == *ids.last().unwrap() {
+            break;
+        }
+    }
+    assert_eq!(ids.len(), a.systemic[0].len() + a.pulmonary[0].len() + 1);
+    assert_eq!(oxygen.len(), 2);
+    assert!(oxygen[0] > 0.9 && oxygen[1] < 0.1);
+}

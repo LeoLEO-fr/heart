@@ -1,0 +1,142 @@
+struct Sky { @builtin(position) clip:vec4f, @location(0) uv:vec2f }
+@vertex fn sky(@builtin(vertex_index) idx:u32)->Sky{
+    let p=vec2f(f32((idx<<1u)&2u),f32(idx&2u))*2.-1.;
+    return Sky(vec4f(p,1.,1.),p*vec2f(frame.eye.w,1.));
+}
+fn hash(p:vec2f)->f32{
+    let v=fract(vec3f(p.xyx)*vec3f(.1031,.11369,.13787));
+    let q=v+dot(v,v.yzx+19.19);
+    return fract((q.x+q.y)*q.z);
+}
+@fragment fn background(i:Sky)->@location(0) vec4f{
+    let r=length(i.uv);
+    let dotgrid=1.-smoothstep(.012,.036,length(fract(i.uv*12.)-.5));
+    let col=mix(vec3f(.024,.043,.074),vec3f(.077,.154,.218),exp(-r*r*1.35));
+    return vec4f(col+vec3f(.055,.105,.125)*dotgrid+.009*(hash(i.clip.xy)-.5),1.);
+}
+struct Vertex {
+    @location(0) p:vec4f, @location(1) n:vec4f, @location(2) anchor:vec4f, @location(3) attrs:vec4f
+}
+struct Out {
+    @builtin(position) clip:vec4f, @location(0) p:vec4f, @location(1) n:vec4f, @location(2) attrs:vec4f
+}
+fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
+@vertex fn organ(i:Vertex)->Out{
+    let mat=round(i.p.w);
+    let id=round(i.attrs.x);
+    var p=i.p.xyz;
+    let a=i.anchor.xyz;
+    if mat==0. || mat>=8. {
+        p=a+(p-a)*frame.options.x;
+    }
+    if mat>=1. && mat<=3. {
+        let scale=select(frame.beat.y,frame.beat.x,id==0. || id==2.)*i.anchor.w;
+        p=a+(p-a)*(1.-scale);
+        p.y+=scale*.82;
+    }
+    if mat==4. {
+        let outlet=id>=6.;
+        let open=select(frame.beat.w,frame.beat.z,outlet);
+        p=mix(p,a,open*.79)+vec3f(0.,select(-1.,1.,outlet)*open*i.anchor.w,0.);
+    }
+    var clip=frame.vp*vec4f(p,1.);
+    if !visible(i.attrs.y) || (frame.view.x==1. && mat==0. && distance(i.p.xyz,a)<.52) {clip=vec4f(2.,2.,2.,1.);}
+    return Out(clip,vec4f(p,mat),i.n,i.attrs);
+}
+fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
+    let v=vec3f(p.x,cos(ax)*p.y-sin(ax)*p.z,sin(ax)*p.y+cos(ax)*p.z);
+    return vec3f(cos(ay)*v.x+sin(ay)*v.z,v.y,cos(ay)*v.z-sin(ay)*v.x);
+}
+@vertex fn cell(i:Vertex,@location(4) pos:vec4f,@location(5) data:vec4f,@location(6) state:vec4f,@builtin(instance_index) index:u32)->Out{
+    let k0=f32(index);
+    let offset3=vec3f(hash(vec2f(k0,4.)),hash(vec2f(k0,5.)),hash(vec2f(k0,6.)))-.5;
+    var p=pos.xyz+(i.p.xyz*.74+offset3*2.85)*pos.w;
+    var normal=i.n.xyz;
+    var o=data.x;
+    var c=data.y;
+    if frame.view.x==2. {
+        let k=f32(index);
+        let offset=hash(vec2f(k,3.));
+        let angle=k*2.39996;
+        let rho=sqrt(hash(vec2f(2.,k)))*.72;
+        let travel=frame.options.y*(1.-rho*rho);
+        let x=fract(offset+travel/30.)*30.-15.;
+        let yz=vec2f(cos(angle),sin(angle))*rho*2.*frame.options.x;
+        let turn=k+travel*.35;
+        p=vec3f(x,yz)+rotate(i.p.xyz,turn,angle+turn*.28)*.34;
+        normal=rotate(normal,turn,angle+turn*.28);
+        o=frame.options.z+frame.options.w*smoothstep(-5.,5.,x);
+        c=0.;
+    }
+    var clip=frame.vp*vec4f(p,1.);
+    let thin=index!=0u && pos.w>.13 && hash(vec2f(k0,9.))<.64;
+    if frame.view.x!=2. && (!visible(c) || thin || (frame.view.x==1. && pos.w<.14)){clip=vec4f(2.,2.,2.,1.);}
+    return Out(clip,vec4f(p,7.),vec4f(normal,o),vec4f(-1.,c,i.attrs.zw));
+}
+fn blood(o:f32)->vec3f{
+    return mix(vec3f(.082,.42,.99),vec3f(.98,.157,.21),o);
+}
+@fragment fn shade(i:Out,@builtin(front_facing) front:bool)->@location(0) vec4f{
+    let mat=round(i.p.w);
+    let id=round(i.attrs.x);
+    let uv=i.attrs.zw;
+    let p=i.p.xyz;
+    let v=normalize(frame.eye.xyz-p);
+    var n=normalize(i.n.xyz);
+    if dot(n,v)<0. {n=-n;}
+    let rim=pow(max(1.-abs(dot(n,v)),0.),2.3);
+    let l=normalize(vec3f(-.48,.78,.62));
+    let ndl=dot(n,l);
+    let spec=pow(max(0.,dot(n,normalize(l+v))),32.);
+    let o=i.n.w;
+    var base=blood(o);
+    var alpha=1.;
+    var gloss=.39;
+    let grain=hash(floor(p.xy*80.)+floor(p.z*25.));
+    if mat==0. {
+        if !front{discard;}
+        if frame.view.x==1. && p.y<1.1 && abs(p.x)<5.4 && p.z>0.  {discard;}
+        alpha=.66+.29*rim;
+        base*=.91;
+    }else if mat==1. || mat==3.{
+        let fibers=.04*sin(uv.y*310.+sin(uv.x*24.)*2.+uv.x*41.);
+        base=mix(vec3f(.68,.122,.16),vec3f(.95,.29,.26),.45+.32*sin(uv.x*13.+uv.y*5.));
+        base+=fibers+.08*(grain-.5);
+        if mat==3.{base=vec3f(.91,.34,.31)+fibers;}
+        gloss=.26;
+    }else if mat==2.{
+        base*=.65;
+        gloss=.2;
+    }else if mat==4. {
+        base=vec3f(1.,.82,.57);
+    }else if mat==5.{
+        if !front {discard;}
+        let fissure=abs(p.y-1.+.65*p.z-.28*abs(p.x));
+        let seam=min(fissure,select(20.,abs(p.y-1.6+.14*p.x),id==8. && p.z>0.));
+        base=vec3f(.53,.71,.815)+.06*grain;
+        alpha=.07+.46*rim+.035*grain+.16*(1.-smoothstep(.02,.14,seam));
+    }else if mat==6.{
+        if !front{discard;}
+        return vec4f(.32,.68,.86,.018+.23*rim*rim);
+    }else if mat==7.{
+        if frame.view.x!=2. {
+            base=mix(base,vec3f(1.),.56);
+            return vec4f(base+.15,1.);
+        }
+        base*=.92;
+    }else{
+        let u=uv.x*32.+.25*sin(uv.y*70.);
+        let w=uv.y*24.+.14*sin(uv.x*100.);
+        let line=smoothstep(.35,.5,max(abs(fract(u)-.5),abs(fract(w)-.5)));
+        base=vec3f(.54,.155,.20)+.04*grain-.075*line;
+        if mat>=10.{base=vec3f(.87,.41,.38)+.08*sin(uv.x*35.)+.06*grain;}
+        gloss=.18;
+    }
+    var color=base*(.46+.56*max(ndl,0.)+.09*ndl)+gloss*spec+rim*vec3f(.18,.22,.25);
+    if frame.view.z>0. && round(i.attrs.y)!=frame.view.z && i.attrs.y!=0.{
+        color=mix(color,vec3f(.09,.15,.22),.78);
+        alpha*=.48;
+    }
+    if id==frame.view.y && mat<6. {color+=vec3f(.09,.25,.24)*(.55+rim*2.);}
+    return vec4f(color,alpha);
+}

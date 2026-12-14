@@ -1,0 +1,15 @@
+[package]
+name = "pulse-atlas"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anatomy = {path="../anatomy"}
+simulation = {path="../simulation"}
+glam.workspace = true
+bytemuck.workspace = true
+eframe = {version="0.31", default-features=false, features=["wgpu","default_fonts","x11","wayland"]}
+wgpu = {version="24", default-features=false, features=["wgsl"]}
+[dev-dependencies]
+pollster="0.4"
+png="0.17"

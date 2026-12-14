@@ -1,0 +1,343 @@
+use anatomy::{Mesh, Vertex};
+use bytemuck::{Pod, Zeroable};
+use eframe::{
+    egui,
+    egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor},
+};
+use simulation::Cell;
+use wgpu::{util::DeviceExt, *};
+
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub struct Frame {
+    pub vp: [[f32; 4]; 4],
+    pub eye: [f32; 4],
+    pub beat: [f32; 4],
+    pub view: [f32; 4],
+    pub flow: [f32; 4],
+    pub options: [f32; 4],
+}
+fn buffer<T: Pod>(d: &Device, data: &[T], usage: BufferUsages) -> Buffer {
+    d.create_buffer_init(&util::BufferInitDescriptor {
+        label: None,
+        contents: bytemuck::cast_slice(data),
+        usage,
+    })
+}
+
+struct Geometry {
+    v: Buffer,
+    i: Buffer,
+    count: u32,
+}
+impl Geometry {
+    fn new(d: &Device, m: Mesh) -> Self {
+        Self {
+            v: buffer(d, &m.vertices, BufferUsages::VERTEX),
+            i: buffer(d, &m.indices, BufferUsages::INDEX),
+            count: m.indices.len() as u32,
+        }
+    }
+    fn draw(&self, pass: &mut RenderPass<'_>, instances: u32) {
+        pass.set_vertex_buffer(0, self.v.slice(..));
+        pass.set_index_buffer(self.i.slice(..), IndexFormat::Uint32);
+        pass.draw_indexed(0..self.count, 0, 0..instances);
+    }
+}
+fn pipeline(
+    d: &Device,
+    format: TextureFormat,
+    layout: &BindGroupLayout,
+    shader: &ShaderModule,
+    entry: &str,
+    write: bool,
+) -> RenderPipeline {
+    let layout = d.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: None,
+        bind_group_layouts: &[layout],
+        push_constant_ranges: &[],
+    });
+    let attrs = vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4];
+    let instance = vertex_attr_array![4=>Float32x4,5=>Float32x4,6=>Float32x4];
+    let buffers = [
+        VertexBufferLayout {
+            array_stride: size_of::<Vertex>() as u64,
+            step_mode: VertexStepMode::Vertex,
+            attributes: &attrs,
+        },
+        VertexBufferLayout {
+            array_stride: size_of::<Cell>() as u64,
+            step_mode: VertexStepMode::Instance,
+            attributes: &instance,
+        },
+    ];
+    let n = match entry {
+        "sky" => 0,
+        "cell" => 2,
+        _ => 1,
+    };
+    d.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(entry),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some(entry),
+            buffers: &buffers[..n],
+            compilation_options: Default::default(),
+        },
+        primitive: Default::default(),
+        depth_stencil: Some(DepthStencilState {
+            format: TextureFormat::Depth24Plus,
+            depth_write_enabled: write,
+            depth_compare: CompareFunction::LessEqual,
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: MultisampleState {
+            count: 4,
+            ..Default::default()
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some(if n == 0 { "background" } else { "shade" }),
+            targets: &[Some(ColorTargetState {
+                format,
+                blend: Some(BlendState::ALPHA_BLENDING),
+                write_mask: ColorWrites::ALL,
+            })],
+            compilation_options: Default::default(),
+        }),
+        multiview: None,
+        cache: None,
+    })
+}
+
+pub struct Gpu {
+    frame: Buffer,
+    group: BindGroup,
+    sky: RenderPipeline,
+    solid: RenderPipeline,
+    ghost: RenderPipeline,
+    particles: RenderPipeline,
+    vessels: [Geometry; 2],
+    heart: [Geometry; 2],
+    reference: Geometry,
+    micro: Geometry,
+    cells: [Geometry; 2],
+    instances: Buffer,
+    compute: Option<(ComputePipeline, BindGroup)>,
+    blood: std::sync::Arc<simulation::blood::Blood>,
+    fallback: Vec<Cell>,
+}
+impl Gpu {
+    pub fn new(
+        d: &Device,
+        format: TextureFormat,
+        a: &anatomy::Atlas,
+        blood: std::sync::Arc<simulation::blood::Blood>,
+        compute: bool,
+    ) -> Self {
+        let frame = buffer(
+            d,
+            &[Frame::zeroed()],
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        );
+        let bindings = d.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::VERTEX_FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let group = d.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: &bindings,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: frame.as_entire_binding(),
+            }],
+        });
+        let shader = d.create_shader_module(ShaderModuleDescriptor {
+            label: Some("Anatomy"),
+            source: ShaderSource::Wgsl(
+                concat!(include_str!("frame.wgsl"), include_str!("scene.wgsl")).into(),
+            ),
+        });
+        let make = |entry, write| pipeline(d, format, &bindings, &shader, entry, write);
+        let instances = buffer(
+            d,
+            &blood.seeds,
+            BufferUsages::VERTEX
+                | BufferUsages::COPY_SRC
+                | BufferUsages::COPY_DST
+                | if compute {
+                    BufferUsages::STORAGE
+                } else {
+                    BufferUsages::empty()
+                },
+        );
+        let compute = compute.then(|| {
+            let seg = buffer(d, &blood.segments, BufferUsages::STORAGE);
+            let shader = d.create_shader_module(ShaderModuleDescriptor {
+                label: Some("Tracer advection"),
+                source: ShaderSource::Wgsl(
+                    concat!(include_str!("frame.wgsl"), include_str!("flow.wgsl")).into(),
+                ),
+            });
+            let pipe = d.create_compute_pipeline(&ComputePipelineDescriptor {
+                label: None,
+                layout: None,
+                module: &shader,
+                entry_point: Some("advance"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+            let group = d.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &pipe.get_bind_group_layout(0),
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: frame.as_entire_binding(),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: seg.as_entire_binding(),
+                    },
+                    BindGroupEntry {
+                        binding: 2,
+                        resource: instances.as_entire_binding(),
+                    },
+                ],
+            });
+            (pipe, group)
+        });
+        let geo = |m| Geometry::new(d, m);
+        Self {
+            frame,
+            group,
+            sky: make("sky", false),
+            solid: make("organ", true),
+            ghost: make("organ", false),
+            particles: make("cell", true),
+            vessels: [false, true].map(|detail| geo(Mesh::vessels(a, detail))),
+            heart: [false, true].map(|cut| geo(Mesh::heart(a, cut))),
+            reference: geo(Mesh::reference(a)),
+            micro: geo(Mesh::micro()),
+            cells: [false, true].map(|detail| geo(Mesh::cell(detail))),
+            instances,
+            compute,
+            fallback: blood.seeds.clone(),
+            blood,
+        }
+    }
+}
+pub struct Draw {
+    pub frame: Frame,
+    pub detail: bool,
+    pub reset: bool,
+    pub references: bool,
+    pub show_cells: bool,
+}
+impl CallbackTrait for Draw {
+    fn prepare(
+        &self,
+        _: &Device,
+        q: &Queue,
+        _: &ScreenDescriptor,
+        enc: &mut CommandEncoder,
+        res: &mut CallbackResources,
+    ) -> Vec<CommandBuffer> {
+        let g = res.get_mut::<Gpu>().unwrap();
+        q.write_buffer(&g.frame, 0, bytemuck::bytes_of(&self.frame));
+        if self.reset {
+            g.fallback.clone_from(&g.blood.seeds);
+            q.write_buffer(&g.instances, 0, bytemuck::cast_slice(&g.fallback));
+        }
+        if self.frame.flow[0] > 0. {
+            if let Some((pipe, group)) = &g.compute {
+                #[cfg(test)]
+                for c in &mut g.fallback {
+                    c.advance(&g.blood.segments, self.frame.flow)
+                }
+                let mut pass = enc.begin_compute_pass(&ComputePassDescriptor::default());
+                pass.set_pipeline(pipe);
+                pass.set_bind_group(0, group, &[]);
+                pass.dispatch_workgroups((g.fallback.len() as u32).div_ceil(64), 1, 1);
+            } else {
+                for c in &mut g.fallback {
+                    c.advance(&g.blood.segments, self.frame.flow)
+                }
+                q.write_buffer(&g.instances, 0, bytemuck::cast_slice(&g.fallback));
+            }
+        }
+        vec![]
+    }
+    fn paint(
+        &self,
+        _: egui::PaintCallbackInfo,
+        pass: &mut RenderPass<'static>,
+        res: &CallbackResources,
+    ) {
+        let g = res.get::<Gpu>().unwrap();
+        let mode = self.frame.view[0] as usize;
+        let micro = mode == 2;
+        pass.set_pipeline(&g.sky);
+        pass.set_bind_group(0, &g.group, &[]);
+        pass.draw(0..3, 0..1);
+        pass.set_pipeline(&g.solid);
+        if micro {
+            g.micro.draw(pass, 1)
+        } else {
+            g.heart[usize::from(mode == 1)].draw(pass, 1)
+        }
+        if self.show_cells {
+            pass.set_pipeline(&g.particles);
+            pass.set_vertex_buffer(1, g.instances.slice(..));
+            g.cells[usize::from(micro)]
+                .draw(pass, if micro { 132 } else { g.fallback.len() as u32 });
+        }
+        if !micro {
+            pass.set_pipeline(&g.solid);
+            g.vessels[usize::from(self.detail)].draw(pass, 1);
+            if self.references && mode == 0 {
+                pass.set_pipeline(&g.ghost);
+                g.reference.draw(pass, 1);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+impl Gpu {
+    pub fn assert_parity(&self, d: &Device, q: &Queue) {
+        if self.compute.is_none() {
+            return;
+        }
+        let size = self.instances.size();
+        let buf = d.create_buffer(&BufferDescriptor {
+            label: None,
+            size,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = d.create_command_encoder(&Default::default());
+        enc.copy_buffer_to_buffer(&self.instances, 0, &buf, 0, size);
+        q.submit([enc.finish()]);
+        buf.slice(..).map_async(MapMode::Read, |r| r.unwrap());
+        d.poll(Maintain::Wait);
+        let mapped = buf.slice(..).get_mapped_range();
+        let actual = bytemuck::cast_slice::<u8, Cell>(&mapped);
+        assert_eq!(actual.len(), self.fallback.len());
+        for (c, reference) in actual.iter().zip(&self.fallback) {
+            assert!(c.center().distance(reference.center()) < 0.001);
+            assert!((c.data[0] - reference.data[0]).abs() < 0.001);
+        }
+    }
+}
