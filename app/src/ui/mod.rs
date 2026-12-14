@@ -50,6 +50,7 @@ impl Atlas {
     pub fn new(
         ctx: &Context,
         d: &wgpu::Device,
+        q: &wgpu::Queue,
         format: wgpu::TextureFormat,
         adapter: &wgpu::Adapter,
     ) -> (Self, Gpu) {
@@ -63,7 +64,7 @@ impl Atlas {
             && size_of_val(blood.segments.as_slice())
                 <= d.limits().max_storage_buffer_binding_size as usize
             && std::env::var_os("PULSE_CPU").is_none();
-        let gpu = Gpu::new(d, format, &anatomy, blood.clone(), compute);
+        let gpu = Gpu::new(d, q, format, &anatomy, blood.clone(), compute);
         let backend = format!(
             "{:?}  /  {}  ·  {}",
             adapter.get_info().backend,
@@ -262,7 +263,10 @@ impl eframe::App for Atlas {
 #[cfg(test)]
 impl Atlas {
     pub fn check_mode(&self, idx: usize) {
-        if idx == 4 {
+        if idx == 5 {
+            assert_eq!(self.camera.goal.distance, 29.);
+            assert_eq!(self.mode, 0);
+        } else if idx == 4 {
             assert_eq!(self.circuit, 2);
             assert!(self.isolate && self.sim.paused);
             assert!(self.sim.params.hr > 90.);

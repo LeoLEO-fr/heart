@@ -1,3 +1,4 @@
+mod exterior;
 mod locale;
 use locale::tr;
 mod camera;
@@ -29,6 +30,7 @@ fn main() -> eframe::Result {
             let (app, gpu) = ui::Atlas::new(
                 &cc.egui_ctx,
                 &state.device,
+                &state.queue,
                 state.target_format,
                 &state.adapter,
             );

@@ -1,10 +1,12 @@
 [package]
 name = "pulse-atlas"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license.workspace = true
 
 [dependencies]
+gltf = {version="1.4",default-features=false,features=["utils"]}
+image = {version="0.25",default-features=false,features=["jpeg"]}
 anatomy = {path="../anatomy"}
 simulation = {path="../simulation"}
 glam.workspace = true

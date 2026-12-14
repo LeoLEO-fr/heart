@@ -1,3 +1,7 @@
+@group(0) @binding(1) var heart_color:texture_2d<f32>;
+@group(0) @binding(2) var heart_normal:texture_2d<f32>;
+@group(0) @binding(3) var heart_surface:texture_2d<f32>;
+@group(0) @binding(4) var heart_sampler:sampler;
 struct Sky { @builtin(position) clip:vec4f, @location(0) uv:vec2f }
 @vertex fn sky(@builtin(vertex_index) idx:u32)->Sky{
     let p=vec2f(f32((idx<<1u)&2u),f32(idx&2u))*2.-1.;
@@ -26,7 +30,16 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
     let id=round(i.attrs.x);
     var p=i.p.xyz;
     let a=i.anchor.xyz;
-    if mat==0. || mat>=8. {
+    if mat==12. {
+        let vent=1.-smoothstep(-1.8,1.3,p.y);
+        let weight=1.-smoothstep(0.,3.8,p.y);
+        let shortening=weight*mix(frame.beat.x,frame.beat.y,vent);
+        let twist=shortening*vent*.55;
+        let d=p-a;
+        let radial=mat2x2f(cos(twist),sin(twist),-sin(twist),cos(twist))*d.xz;
+        p=a+vec3f(radial.x*(1.-shortening*.72),d.y*(1.-shortening*.56),radial.y*(1.-shortening*.8));
+    }
+    if mat==0. || (mat>=8. && mat<12.) {
         p=a+(p-a)*frame.options.x;
     }
     if mat>=1. && mat<=3. {
@@ -84,6 +97,20 @@ fn blood(o:f32)->vec3f{
     let v=normalize(frame.eye.xyz-p);
     var n=normalize(i.n.xyz);
     if dot(n,v)<0. {n=-n;}
+    // Reconstruct the tangent frame from the GLB UV gradients, including mirrored islands.
+    let dx=dpdx(p);
+    let dy=dpdy(p);
+    let du=dpdx(uv);
+    let dv=dpdy(uv);
+    if mat==12. {
+        let normal_tex=textureSampleLevel(heart_normal,heart_sampler,uv,0.).xyz*2.-1.;
+        let s=cross(dy,n);
+        let t=cross(n,dx);
+        let tangent=s*du.x+t*dv.x;
+        let bitangent=s*du.y+t*dv.y;
+        let inv=inverseSqrt(max(1e-16,max(dot(tangent,tangent),dot(bitangent,bitangent))));
+        n=normalize(n*normal_tex.z+(tangent*normal_tex.x+bitangent*normal_tex.y)*inv*.68);
+    }
     let rim=pow(max(1.-abs(dot(n,v)),0.),2.3);
     let l=normalize(vec3f(-.48,.78,.62));
     let ndl=dot(n,l);
@@ -93,7 +120,11 @@ fn blood(o:f32)->vec3f{
     var alpha=1.;
     var gloss=.39;
     let grain=hash(floor(p.xy*80.)+floor(p.z*25.));
-    if mat==0. {
+    if mat==12. {
+        base=textureSampleLevel(heart_color,heart_sampler,uv,0.).rgb;
+        let roughness=textureSampleLevel(heart_surface,heart_sampler,uv,0.).g;
+        gloss=.32*(1.-roughness*.72);
+    }else if mat==0. {
         if !front{discard;}
         if frame.view.x==1. && p.y<1.1 && abs(p.x)<5.4 && p.z>0.  {discard;}
         alpha=.66+.29*rim;

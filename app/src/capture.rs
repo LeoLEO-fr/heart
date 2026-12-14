@@ -18,7 +18,7 @@ fn capture() {
     let format = TextureFormat::Rgba8Unorm;
     let depth = TextureFormat::Depth24Plus;
     let mut renderer = egui_wgpu::Renderer::new(&d, format, Some(depth), 4, false);
-    let (mut app, gpu) = Atlas::new(&ctx, &d, format, &adapter);
+    let (mut app, gpu) = Atlas::new(&ctx, &d, &q, format, &adapter);
     renderer.callback_resources.insert(gpu);
     let (w, h) = if std::env::var_os("SMALL").is_some() {
         (960, 660)
@@ -61,7 +61,7 @@ fn capture() {
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    for (index, name) in ["thorax", "heart", "micro", "body", "pulmonary"]
+    for (index, name) in ["thorax", "heart", "micro", "body", "pulmonary", "exterior"]
         .into_iter()
         .enumerate()
     {
@@ -76,7 +76,7 @@ fn capture() {
             };
             if n == 1
                 || n == 2
-                || (index == 3 && (n == 5 || n == 6))
+                || (matches!(index, 3 | 5) && (n == 5 || n == 6))
                 || (index == 4 && matches!(n, 5..=12))
             {
                 let pos = if index == 4 && n > 3 {
@@ -87,11 +87,13 @@ fn capture() {
                         9 | 10 => egui::pos2(w as f32 - side * 0.54, 159.),
                         _ => egui::pos2(w as f32 - 145., 31.),
                     }
+                } else if index == 5 && n > 3 {
+                    egui::pos2(212., h as f32 - (h as f32 * 0.183).max(126.) - 34.)
                 } else if index == 3 && n > 3 {
                     egui::pos2(60., h as f32 - (h as f32 * 0.183).max(126.) - 34.)
                 } else {
                     egui::pos2(
-                        (w as f32 * 0.27).max(213.) + [50., 175., 320., 50., 50.][index],
+                        (w as f32 * 0.27).max(213.) + [50., 175., 320., 50., 50., 50.][index],
                         30.,
                     )
                 };

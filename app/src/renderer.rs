@@ -121,6 +121,7 @@ pub struct Gpu {
     particles: RenderPipeline,
     vessels: [Geometry; 2],
     heart: [Geometry; 2],
+    overview: Geometry,
     reference: Geometry,
     micro: Geometry,
     cells: [Geometry; 2],
@@ -132,6 +133,7 @@ pub struct Gpu {
 impl Gpu {
     pub fn new(
         d: &Device,
+        q: &Queue,
         format: TextureFormat,
         a: &anatomy::Atlas,
         blood: std::sync::Arc<simulation::blood::Blood>,
@@ -142,26 +144,71 @@ impl Gpu {
             &[Frame::zeroed()],
             BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         );
+        let (exterior, textures) = crate::exterior::load(d, q);
+        let sampler = d.create_sampler(&SamplerDescriptor {
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let texture_slot = |binding| BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::FRAGMENT,
+            ty: BindingType::Texture {
+                sample_type: TextureSampleType::Float { filterable: true },
+                view_dimension: TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
         let bindings = d.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: None,
-            entries: &[BindGroupLayoutEntry {
-                binding: 0,
-                visibility: ShaderStages::VERTEX_FRAGMENT,
-                ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+            entries: &[
+                BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::VERTEX_FRAGMENT,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                texture_slot(1),
+                texture_slot(2),
+                texture_slot(3),
+                BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
         });
         let group = d.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &bindings,
-            entries: &[BindGroupEntry {
-                binding: 0,
-                resource: frame.as_entire_binding(),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: frame.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(&textures[0]),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(&textures[1]),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::TextureView(&textures[2]),
+                },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::Sampler(&sampler),
+                },
+            ],
         });
         let shader = d.create_shader_module(ShaderModuleDescriptor {
             label: Some("Anatomy"),
@@ -227,7 +274,8 @@ impl Gpu {
             ghost: make("organ", false),
             particles: make("cell", true),
             vessels: [false, true].map(|detail| geo(Mesh::vessels(a, detail))),
-            heart: [false, true].map(|cut| geo(Mesh::heart(a, cut))),
+            overview: geo(crate::exterior::overview()),
+            heart: [geo(exterior), geo(Mesh::heart(a, true))],
             reference: geo(Mesh::reference(a)),
             micro: geo(Mesh::micro()),
             cells: [false, true].map(|detail| geo(Mesh::cell(detail))),
@@ -241,6 +289,7 @@ impl Gpu {
 pub struct Draw {
     pub frame: Frame,
     pub detail: bool,
+    pub heart_detail: bool,
     pub reset: bool,
     pub references: bool,
     pub show_cells: bool,
@@ -294,6 +343,8 @@ impl CallbackTrait for Draw {
         pass.set_pipeline(&g.solid);
         if micro {
             g.micro.draw(pass, 1)
+        } else if mode == 0 && !self.heart_detail {
+            g.overview.draw(pass, 1)
         } else {
             g.heart[usize::from(mode == 1)].draw(pass, 1)
         }

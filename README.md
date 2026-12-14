@@ -44,7 +44,13 @@ See [MODEL.md](MODEL.md) for formulas, parameter limits, validation, and simplif
 
 The macro renderer stores indexed meshes and cell buffers on the device. It switches between two network resolutions with hysteresis and uses lower geometry detail on software adapters. A compute dispatch updates one entry per tracer before the instanced draw. The CPU integrates a single guide for camera tracking without GPU readback. The fallback handles limited storage/compute capabilities. Microscopic cells use analytic vertex animation. Only the integration test copies GPU state back for comparison.
 
+## Grab3D heart
+
+Choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section) keeps the separate interactive chamber and valve model.
+
 ## Blender
+
+Open `app/assets/human-heart.glb` directly in Blender for the textured exterior. The OBJ export below contains the original schematic anatomy.
 
 ```sh
 cargo run --locked -p anatomy --example export
@@ -62,7 +68,7 @@ cargo test --locked capture -- --ignored --nocapture
 SMALL=1 PULSE_CPU=1 cargo test --locked capture -- --ignored
 ```
 
-The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider and pause, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same five PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
+The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider and pause, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same six PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
 
 ## License
 

@@ -115,6 +115,7 @@ impl Atlas {
             Draw {
                 frame,
                 detail: self.detail,
+                heart_detail: pose.eye().length() < 90.,
                 reset: std::mem::take(&mut self.reset),
                 references: self.references,
                 show_cells: self.cells,

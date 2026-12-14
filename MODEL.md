@@ -2,7 +2,7 @@
 
 ## Interpretation
 
-This simulator illustrates normal circulation using a reduced, directed graph. It does not predict an individual's blood pressure, diagnose disease or model treatment. Vessel diameters, branch lengths and the shapes of the organs are approximate. The model was authored procedurally without a segmented scan or an independently reviewed anatomical atlas.
+This simulator illustrates normal circulation using a reduced, directed graph. It does not predict an individual's blood pressure, diagnose disease or model treatment. Vessel diameters, branch lengths and the shapes of the organs are approximate. The simulator combines a [Grab3D heart exterior](app/assets/README.md) with procedural teaching geometry. The anatomy has not been independently reviewed.
 
 ### Circulation
 
@@ -11,7 +11,7 @@ This simulator illustrates normal circulation using a reduced, directed graph. I
 - Systemic arteries and pulmonary veins are shown red. Pulmonary arteries and systemic veins are shown blue. Blue is a convention. Oxygen-poor blood is dark red in life. The interpolated oxygen coordinate is a color fraction, not measured oxygen saturation.
 - The model includes head, arms, renal, trunk, coronary and lower limb branches. Peripheral beds are representative and enlarged. Many real vessels, organs, shunts, anatomical variants and microvascular connections are omitted. Branches may intersect geometrically. A crossing connects only where the directed paths share an endpoint.
 
-The intact myocardium is a common envelope around four modeled chambers. The cutaway exposes their lining and wall thickness. Valves move as hinged surfaces. Support cords and wall deformation are illustrative. The cutaway suppresses finer branches and clips overlying vessels. Picking uses the camera projection and structure bounds, so overlapping objects may require a label or the menu.
+The intact heart uses the textured Grab3D surface. A smooth blend of atrial and ventricular shortening deforms the surface while the great vessel ends stay fixed. Its surface vessels are illustrations and may overlap the flow graph. Heart section switches to a separate schematic model showing the four chambers, lining and wall thickness. Valves move as hinged surfaces. Support cords and wall deformation are illustrative. The cutaway suppresses finer branches and clips overlying vessels. Picking uses the camera projection and structure bounds, so overlapping objects may require a label or the menu.
 
 ## Physiology
 
