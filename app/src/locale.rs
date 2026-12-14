@@ -13,6 +13,15 @@ pub fn tr(key: &str) -> &str {
         return key;
     }
     match key {
+        "Settings" => "Настройки",
+        "Realism level" => "Уровень реализма",
+        "Low" => "Низкий",
+        "Medium" => "Средний",
+        "High" => "Высокий",
+        "Original heart and vessels" => "Исходные модели сердца и сосудов",
+        "Reduced Grab3D heart and original vessels" => "Упрощённое сердце Grab3D и исходные сосуды",
+        "Full Grab3D heart and detailed vessels" => "Сердце Grab3D и детализированные сосуды",
+        "Setting applies to this session only" => "Настройка действует только в этом сеансе",
         "Right atrium" => "Правое предсердие",
         "Collects oxygen-poor blood from the body and completes ventricular filling with an atrial contraction." => {
             "Принимает бедную кислородом кровь из вен большого круга. При сокращении завершает наполнение правого желудочка."

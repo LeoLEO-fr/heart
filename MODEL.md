@@ -11,7 +11,11 @@ This simulator illustrates normal circulation using a reduced, directed graph. I
 - Systemic arteries and pulmonary veins are shown red. Pulmonary arteries and systemic veins are shown blue. Blue is a convention. Oxygen-poor blood is dark red in life. The interpolated oxygen coordinate is a color fraction, not measured oxygen saturation.
 - The model includes head, arms, renal, trunk, coronary and lower limb branches. Peripheral beds are representative and enlarged. Many real vessels, organs, shunts, anatomical variants and microvascular connections are omitted. Branches may intersect geometrically. A crossing connects only where the directed paths share an endpoint.
 
-The intact heart uses the textured Grab3D surface. A smooth blend of atrial and ventricular shortening deforms the surface while the great vessel ends stay fixed. Its surface vessels are illustrations and may overlap the flow graph. Heart section switches to a separate schematic model showing the four chambers, lining and wall thickness. Valves move as hinged surfaces. Support cords and wall deformation are illustrative. The cutaway suppresses finer branches and clips overlying vessels. Picking uses the camera projection and structure bounds, so overlapping objects may require a label or the menu.
+Low displays the original procedural exterior. Medium and High use the textured Grab3D surface. A smooth blend of atrial and ventricular shortening deforms the surface while the great vessel ends stay fixed. Its surface vessels are illustrations and may overlap the flow graph. Heart section switches to a separate schematic model showing the four chambers, lining and wall thickness. Valves move as hinged surfaces. Support cords and wall deformation are illustrative. The cutaway suppresses finer branches and clips overlying vessels. Picking uses the camera projection and structure bounds, so overlapping objects may require a label or the menu.
+
+### Vessel appearance
+
+High rebuilds vessel walls along the existing flow centerlines. Arteries taper along the flow direction and expand slightly with ventricular contraction. Veins widen toward the heart and have an elliptical cross-section. Branch ends flare and the shader adds longitudinal fibers. The shapes and pulse amplitudes are illustrative. They do not change the flow equations, and adjacent branches can still overlap at junctions. The vessel network is procedurally generated.
 
 ## Physiology
 

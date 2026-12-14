@@ -18,7 +18,7 @@ fn capture() {
     let format = TextureFormat::Rgba8Unorm;
     let depth = TextureFormat::Depth24Plus;
     let mut renderer = egui_wgpu::Renderer::new(&d, format, Some(depth), 4, false);
-    let (mut app, gpu) = Atlas::new(&ctx, &d, &q, format, &adapter);
+    let (mut app, gpu) = Atlas::new(&ctx, &d, format, &adapter);
     renderer.callback_resources.insert(gpu);
     let (w, h) = if std::env::var_os("SMALL").is_some() {
         (960, 660)
@@ -61,10 +61,26 @@ fn capture() {
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    for (index, name) in ["thorax", "heart", "micro", "body", "pulmonary", "exterior"]
-        .into_iter()
-        .enumerate()
+    for (index, name) in [
+        "thorax",
+        "heart",
+        "micro",
+        "body",
+        "pulmonary",
+        "exterior",
+        "medium",
+        "low",
+        "settings",
+    ]
+    .into_iter()
+    .enumerate()
     {
+        use crate::realism::Realism;
+        app.realism = match index {
+            0..=5 => Realism::High,
+            6 => Realism::Medium,
+            _ => Realism::Low,
+        };
         let mut frame = egui::FullOutput::default();
         for n in 0..15 {
             let mut input = egui::RawInput {
@@ -74,12 +90,13 @@ fn capture() {
                 )),
                 ..Default::default()
             };
-            if n == 1
-                || n == 2
+            if (matches!(index, 0..=5 | 8) && matches!(n, 1 | 2))
                 || (matches!(index, 3 | 5) && (n == 5 || n == 6))
                 || (index == 4 && matches!(n, 5..=12))
             {
-                let pos = if index == 4 && n > 3 {
+                let pos = if index == 8 {
+                    egui::pos2(w as f32 - 240., 32.)
+                } else if index == 4 && n > 3 {
                     let side = (w as f32 * 0.234).clamp(288., 354.);
                     match n {
                         5 | 6 => egui::pos2(248., 99.),

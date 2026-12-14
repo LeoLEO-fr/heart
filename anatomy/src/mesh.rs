@@ -50,7 +50,7 @@ impl Mesh {
             }
         }
     }
-    fn tube(&mut self, id: Id, p: &Part, detail: bool) {
+    fn tube(&mut self, id: Id, p: &Part, detail: bool, realistic: bool) {
         let n = if p.radius > 0.3 {
             if detail { 22 } else { 10 }
         } else if detail {
@@ -58,7 +58,33 @@ impl Mesh {
         } else {
             5
         };
+        let n = if realistic && detail {
+            if p.radius > 0.3 {
+                40
+            } else if p.radius > 0.10 {
+                16
+            } else {
+                8
+            }
+        } else {
+            n
+        };
+        // Duplicate the UV seam so interpolation never spans the whole circumference.
+        let ring = n + usize::from(realistic);
         let pts = &p.points;
+        // Preserve the exact flow centerline. A transported frame keeps elliptical
+        // venous sections and the longitudinal wall texture aligned around bends.
+        let material = if realistic {
+            match p.kind {
+                Artery => 13.,
+                Vein => 14.,
+                _ => 15.,
+            }
+        } else {
+            0.
+        };
+        let mut length = 0.;
+        let mut previous = pts[0];
         let mut u = (pts[1] - pts[0]).normalize().any_orthonormal_vector();
         let stride = if detail { 1 } else { 3 };
         let base = self.vertices.len();
@@ -76,30 +102,72 @@ impl Mesh {
                 .unwrap_or_else(|| tangent.any_orthonormal_vector());
             u = w.cross(tangent);
             let t = k as f32 / (pts.len() - 1) as f32;
-            let r = p.radius * (1. - 0.08 * t);
-            for j in 0..n {
+            length += pts[k].distance(previous);
+            previous = pts[k];
+            let (r, flatten) = if realistic {
+                let distal = if p.kind == Vein { 1. - t } else { t };
+                let taper = if p.kind == Bed {
+                    1.
+                } else {
+                    1. - 0.13 * distal
+                };
+                let flare =
+                    0.065 * (-length.min((p.length - length).abs()) / (1.2 * p.radius)).exp();
+                let flatten = if p.kind == Vein {
+                    0.87 + 0.055 * (length * 0.8).sin()
+                } else {
+                    1.
+                };
+                (p.radius * (taper + flare), flatten)
+            } else {
+                (p.radius * (1. - 0.08 * t), 1.)
+            };
+            for j in 0..ring {
                 let x = j as f32 / n as f32;
-                let norm = u * (x * TAU).cos() + w * (x * TAU).sin();
+                let (sin, cos) = (x * TAU).sin_cos();
+                let radial = u * cos + w * sin * flatten;
+                let norm = if flatten == 1. {
+                    radial
+                } else {
+                    (u * cos + w * sin / flatten).normalize()
+                };
+                let wall = if realistic {
+                    1. + 0.017 * (3. * TAU * x + length * 0.71).cos()
+                        + 0.011 * (5. * TAU * x - length).sin()
+                } else {
+                    1.
+                };
                 self.vertices.push(Vertex {
-                    position: (pts[k] + norm * r).extend(0.).to_array(),
+                    position: (pts[k] + radial * (r * wall)).extend(material).to_array(),
                     normal: norm.extend(p.oxygen_at(t)).to_array(),
                     anchor: pts[k].extend(0.).to_array(),
-                    meta: [id as f32, p.circuit as f32, x, t],
+                    meta: [
+                        id as f32,
+                        p.circuit as f32,
+                        x,
+                        if realistic { length } else { t },
+                    ],
                 });
-                if i > 0 {
-                    let a = (base + i * n + j) as u32;
-                    let b = (base + i * n + (j + 1) % n) as u32;
-                    let d = n as u32;
+                if i > 0 && j < n {
+                    let a = (base + i * ring + j) as u32;
+                    let b = (base + i * ring + (j + 1) % ring) as u32;
+                    let d = ring as u32;
                     self.indices.extend([a - d, b - d, b, b, a, a - d]);
                 }
             }
         }
     }
     pub fn vessels(a: &Atlas, detail: bool) -> Self {
+        Self::network_mesh(a, detail, false)
+    }
+    pub fn realistic_vessels(a: &Atlas, detail: bool) -> Self {
+        Self::network_mesh(a, detail, true)
+    }
+    fn network_mesh(a: &Atlas, detail: bool, realistic: bool) -> Self {
         let mut m = Self::default();
         for (id, p) in a.parts.iter().enumerate() {
             if p.vessel() {
-                m.tube(id, p, detail)
+                m.tube(id, p, detail, realistic)
             }
         }
         m

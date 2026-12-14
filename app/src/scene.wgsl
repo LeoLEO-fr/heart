@@ -39,6 +39,11 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
         let radial=mat2x2f(cos(twist),sin(twist),-sin(twist),cos(twist))*d.xz;
         p=a+vec3f(radial.x*(1.-shortening*.72),d.y*(1.-shortening*.56),radial.y*(1.-shortening*.8));
     }
+    if mat>=13. {
+        // Illustrative arterial distension during ventricular ejection.
+        let pulse=select(0.,frame.beat.y*.22,mat==13.);
+        p=a+(p-a)*frame.options.x*(1.+pulse);
+    }
     if mat==0. || (mat>=8. && mat<12.) {
         p=a+(p-a)*frame.options.x;
     }
@@ -53,7 +58,7 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
         p=mix(p,a,open*.79)+vec3f(0.,select(-1.,1.,outlet)*open*i.anchor.w,0.);
     }
     var clip=frame.vp*vec4f(p,1.);
-    if !visible(i.attrs.y) || (frame.view.x==1. && mat==0. && distance(i.p.xyz,a)<.52) {clip=vec4f(2.,2.,2.,1.);}
+    if !visible(i.attrs.y) || (frame.view.x==1. && (mat==0. || mat>=13.) && distance(i.p.xyz,a)<.52) {clip=vec4f(2.,2.,2.,1.);}
     return Out(clip,vec4f(p,mat),i.n,i.attrs);
 }
 fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
@@ -124,11 +129,24 @@ fn blood(o:f32)->vec3f{
         base=textureSampleLevel(heart_color,heart_sampler,uv,0.).rgb;
         let roughness=textureSampleLevel(heart_surface,heart_sampler,uv,0.).g;
         gloss=.32*(1.-roughness*.72);
-    }else if mat==0. {
+    }else if mat==0. || mat>=13. {
         if !front{discard;}
         if frame.view.x==1. && p.y<1.1 && abs(p.x)<5.4 && p.z>0.  {discard;}
         alpha=.66+.29*rim;
         base*=.91;
+        if mat>=13. {
+            // Wall fibres follow the vessel's local frame. Suppress fine
+            // striations when a pixel spans multiple fibres.
+            let angle=uv.x*6.2831853;
+            let phase=angle*19.+2.2*sin(uv.y*2.+angle*3.)+uv.y*1.4;
+            let fade=1.-smoothstep(.012,.055,length(dx)+length(dy));
+            let fibers=fade*(.052*sin(phase)+.025*sin(phase*2.+uv.y*6.));
+            let tissue=mix(vec3f(.17,.26,.52),vec3f(.77,.19,.155),o);
+            base=mix(base,tissue,.58)+fibers+.035*fade*(grain-.5);
+            base+=vec3f(.15,.084,.052)*rim;
+            gloss=select(.27,.36,mat==14.);
+            alpha=.69+.28*rim;
+        }
     }else if mat==1. || mat==3.{
         let fibers=.04*sin(uv.y*310.+sin(uv.x*24.)*2.+uv.x*41.);
         base=mix(vec3f(.68,.122,.16),vec3f(.95,.29,.26),.45+.32*sin(uv.x*13.+uv.y*5.));
@@ -168,6 +186,6 @@ fn blood(o:f32)->vec3f{
         color=mix(color,vec3f(.09,.15,.22),.78);
         alpha*=.48;
     }
-    if id==frame.view.y && mat<6. {color+=vec3f(.09,.25,.24)*(.55+rim*2.);}
+    if id==frame.view.y && (mat<6. || mat>=13.) {color+=vec3f(.09,.25,.24)*(.55+rim*2.);}
     return vec4f(color,alpha);
 }

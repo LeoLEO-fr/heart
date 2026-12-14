@@ -105,7 +105,7 @@ impl Atlas {
                 part.oxygen_at(1.) - part.oxygen,
             ],
         };
-        if self.software || pose.distance > 120. {
+        if (self.software && self.realism != Realism::High) || pose.distance > 120. {
             self.detail = false
         } else if pose.distance < 105. {
             self.detail = true
@@ -113,6 +113,7 @@ impl Atlas {
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             r,
             Draw {
+                realism: self.realism,
                 frame,
                 detail: self.detail,
                 heart_detail: pose.eye().length() < 90.,

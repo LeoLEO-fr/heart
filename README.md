@@ -21,6 +21,20 @@ cargo run --release --locked
 
 Cargo fetches dependencies on the first build. There is no server, runtime asset download, browser, or Tokio runtime. Vulkan is the default backend. The standard wgpu environment override `WGPU_BACKEND` is honored for troubleshooting. Set `PULSE_CPU=1` to test CPU particle updates while keeping the wgpu renderer. Software Vulkan is suitable for testing but can be slow.
 
+## Settings
+
+Click the sliders button immediately to the left of Pause, then choose **Settings → Realism level** (**Настройки → Уровень реализма**). Changes apply when the renderer loads the selected meshes. Switching may briefly pause drawing. Camera position, blood particles and physiology are preserved.
+
+| Level | Heart in close views | Blood vessels |
+| --- | --- | --- |
+| Low · Низкий | Original procedural heart, no Grab3D decoding | Original network |
+| Medium · Средний | 56,000 triangles and 1K maps | Original network |
+| High · Высокий | 800,000 triangles and 4K maps | Detailed arteries, veins and capillaries with textured walls and arterial pulsation |
+
+![Low, Medium and High from left to right](docs/Realism.jpg)
+
+On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it and is saved in `$XDG_CONFIG_HOME/pulse-atlas/realism` (normally `~/.config/pulse-atlas/realism`). Delete that file to restore automatic selection. All levels use the same circulation paths, heart section and microscopy.
+
 ## Explore
 
 1. **Anatomy** opens on the thorax in anterior view. The patient's right is on the viewer's left. Choose Full body, Thorax, or Heart, or drag to orbit, right/middle-drag to pan and scroll to zoom. The target button recenters. The callout button hides labels.
@@ -46,7 +60,7 @@ The macro renderer stores indexed meshes and cell buffers on the device. It swit
 
 ## Grab3D heart
 
-Choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section) keeps the separate interactive chamber and valve model.
+On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section) keeps the separate interactive chamber and valve model.
 
 ## Blender
 
@@ -68,7 +82,7 @@ cargo test --locked capture -- --ignored --nocapture
 SMALL=1 PULSE_CPU=1 cargo test --locked capture -- --ignored
 ```
 
-The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider and pause, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same six PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
+The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider, pause, all three realism levels and the settings window, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same nine PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
 
 ## License
 

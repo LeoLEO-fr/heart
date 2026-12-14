@@ -1,6 +1,7 @@
 use crate::locale::{number, tr};
 use crate::{
     camera::{Camera, Pose, screen},
+    realism::Realism,
     renderer::{Draw, Frame, Gpu},
 };
 use anatomy::{self as an, Id, Kind, v};
@@ -24,7 +25,10 @@ const ACTIVE: Color32 = Color32::from_rgb(19, 57, 61);
 const MODES: [&str; 3] = ["Anatomy", "Heart section", "Microscopy"];
 
 pub struct Atlas {
-    anatomy: an::Atlas,
+    anatomy: Arc<an::Atlas>,
+    pub(crate) realism: Realism,
+    settings: bool,
+    save_failed: bool,
     blood: Arc<Blood>,
     camera: Camera,
     sim: Sim,
@@ -50,11 +54,11 @@ impl Atlas {
     pub fn new(
         ctx: &Context,
         d: &wgpu::Device,
-        q: &wgpu::Queue,
         format: wgpu::TextureFormat,
         adapter: &wgpu::Adapter,
     ) -> (Self, Gpu) {
-        let anatomy = an::Atlas::build();
+        let anatomy = Arc::new(an::Atlas::build());
+        let software = adapter.get_info().device_type == wgpu::DeviceType::Cpu;
         let blood = Arc::new(Blood::new(&anatomy));
         let compute = adapter
             .get_downlevel_capabilities()
@@ -64,7 +68,7 @@ impl Atlas {
             && size_of_val(blood.segments.as_slice())
                 <= d.limits().max_storage_buffer_binding_size as usize
             && std::env::var_os("PULSE_CPU").is_none();
-        let gpu = Gpu::new(d, q, format, &anatomy, blood.clone(), compute);
+        let gpu = Gpu::new(d, format, anatomy.clone(), blood.clone(), compute);
         let backend = format!(
             "{:?}  /  {}  ·  {}",
             adapter.get_info().backend,
@@ -119,7 +123,10 @@ impl Atlas {
                 guide,
                 history: 5,
                 backend,
-                software: adapter.get_info().device_type == wgpu::DeviceType::Cpu && !cfg!(test),
+                software,
+                realism: Realism::load(software),
+                settings: false,
+                save_failed: false,
                 extra: false,
                 detail: true,
             },
@@ -196,11 +203,42 @@ impl Atlas {
             self.sim.paused = !self.sim.paused
         }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.settings = false;
             self.presentation = false;
             self.following = false
         }
         if ctx.input(|i| i.key_pressed(Key::F)) {
             self.presentation = !self.presentation
+        }
+        if self.settings {
+            let mut open = true;
+            Window::new(tr("Settings"))
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.label(tr("Realism level"));
+                    ui.horizontal(|ui| {
+                        for level in Realism::ALL {
+                            if ui
+                                .selectable_value(&mut self.realism, level, tr(level.name()))
+                                .clicked()
+                            {
+                                self.save_failed = level.save().is_err();
+                            }
+                        }
+                    });
+                    ui.label(tr(match self.realism {
+                        Realism::Low => "Original heart and vessels",
+                        Realism::Medium => "Reduced Grab3D heart and original vessels",
+                        Realism::High => "Full Grab3D heart and detailed vessels",
+                    }));
+                    if self.save_failed {
+                        ui.colored_label(RED, tr("Setting applies to this session only"));
+                    }
+                });
+            self.settings = open;
         }
         CentralPanel::default().frame(egui_frame()).show(ctx, |ui| {
             let all = ui.max_rect();
@@ -263,7 +301,8 @@ impl eframe::App for Atlas {
 #[cfg(test)]
 impl Atlas {
     pub fn check_mode(&self, idx: usize) {
-        if idx == 5 {
+        assert_eq!(self.settings, idx == 8);
+        if idx >= 5 {
             assert_eq!(self.camera.goal.distance, 29.);
             assert_eq!(self.mode, 0);
         } else if idx == 4 {

@@ -23,13 +23,16 @@ fn vertex(xyz: [f32; 3], normal: [f32; 3], uv: [f32; 2]) -> Vertex {
         meta: [chamber as f32, 0., uv[0], uv[1]],
     }
 }
-fn decode(bytes: &'static [u8]) -> (Mesh, gltf::Document, &'static [u8]) {
+fn parse(bytes: &'static [u8]) -> (gltf::Document, &'static [u8]) {
     let glb = gltf::Glb::from_slice(bytes).expect("embedded heart GLB");
     let std::borrow::Cow::Borrowed(bin) = glb.bin.unwrap() else {
         unreachable!()
     };
     let doc =
         gltf::Document::from_json(gltf::json::deserialize::from_slice(&glb.json).unwrap()).unwrap();
+    (doc, bin)
+}
+fn decode(doc: &gltf::Document, bin: &[u8]) -> Mesh {
     let primitive = doc.meshes().next().unwrap().primitives().next().unwrap();
     let reader = primitive.reader(|_| Some(bin));
     let vertices = reader
@@ -40,13 +43,13 @@ fn decode(bytes: &'static [u8]) -> (Mesh, gltf::Document, &'static [u8]) {
         .map(|((p, n), uv)| vertex(p, n, uv))
         .collect();
     let indices = reader.read_indices().unwrap().into_u32().collect();
-    (Mesh { vertices, indices }, doc, bin)
+    Mesh { vertices, indices }
 }
 pub fn overview() -> Mesh {
-    decode(include_bytes!("../assets/overview.glb")).0
+    let (doc, bin) = parse(include_bytes!("../assets/overview.glb"));
+    decode(&doc, bin)
 }
-fn full_detail() -> (Mesh, [&'static [u8]; 3]) {
-    let (mesh, doc, bin) = decode(HEART);
+fn maps(doc: &gltf::Document, bin: &'static [u8]) -> [&'static [u8]; 3] {
     let material = doc.materials().next().unwrap();
     let pbr = material.pbr_metallic_roughness();
     let textures = [
@@ -54,19 +57,55 @@ fn full_detail() -> (Mesh, [&'static [u8]; 3]) {
         material.normal_texture().unwrap().texture(),
         pbr.metallic_roughness_texture().unwrap().texture(),
     ];
-    (
-        mesh,
-        textures.map(|t| {
-            let gltf::image::Source::View { view, .. } = t.source().source() else {
-                unreachable!()
-            };
-            &bin[view.offset()..view.offset() + view.length()]
-        }),
-    )
+    textures.map(|t| {
+        let gltf::image::Source::View { view, .. } = t.source().source() else {
+            unreachable!()
+        };
+        &bin[view.offset()..view.offset() + view.length()]
+    })
 }
-pub fn load(d: &Device, q: &Queue) -> (Mesh, [TextureView; 3]) {
-    let (mesh, maps) = full_detail();
-    let textures = maps.map(|jpeg| {
+pub fn load(
+    d: &Device,
+    q: &Queue,
+    a: &anatomy::Atlas,
+    level: crate::realism::Realism,
+) -> (Mesh, [TextureView; 3]) {
+    use crate::realism::Realism;
+    if level == Realism::Low {
+        // The shared shader requires texture bindings even for untextured geometry.
+        let blank = d.create_texture(&TextureDescriptor {
+            label: Some("Unused heart bindings"),
+            size: Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        return (
+            Mesh::heart(a, false),
+            std::array::from_fn(|_| blank.create_view(&Default::default())),
+        );
+    }
+    let (mesh, images) = if level == Realism::High {
+        let (doc, bin) = parse(HEART);
+        (decode(&doc, bin), maps(&doc, bin))
+    } else {
+        (
+            overview(),
+            [
+                include_bytes!("../assets/color.jpg").as_slice(),
+                include_bytes!("../assets/normal.jpg").as_slice(),
+                include_bytes!("../assets/surface.jpg").as_slice(),
+            ],
+        )
+    };
+    let textures = images.map(|jpeg| {
         let pixels = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
             .unwrap()
             .into_rgba8();
@@ -102,7 +141,9 @@ pub fn load(d: &Device, q: &Queue) -> (Mesh, [TextureView; 3]) {
 
 #[test]
 fn full_detail_asset() {
-    let (mesh, maps) = full_detail();
+    let (doc, bin) = parse(HEART);
+    let mesh = decode(&doc, bin);
+    let maps = maps(&doc, bin);
     let low = overview();
     assert!(low.indices.len() > 30000 && low.indices.len() < mesh.indices.len() / 5);
     assert_eq!(mesh.indices.len(), 800_000 * 3);

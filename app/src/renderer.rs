@@ -1,3 +1,4 @@
+use crate::realism::Realism;
 use anatomy::{Mesh, Vertex};
 use bytemuck::{Pod, Zeroable};
 use eframe::{
@@ -112,16 +113,84 @@ fn pipeline(
     })
 }
 
+struct Model {
+    level: Realism,
+    group: BindGroup,
+    heart: Geometry,
+    overview: Option<Geometry>,
+    vessels: [Geometry; 2],
+}
+impl Model {
+    fn new(
+        d: &Device,
+        q: &Queue,
+        frame: &Buffer,
+        bindings: &BindGroupLayout,
+        a: &anatomy::Atlas,
+        level: Realism,
+    ) -> Self {
+        let (mesh, textures) = crate::exterior::load(d, q, a, level);
+        let sampler = d.create_sampler(&SamplerDescriptor {
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let group = d.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: bindings,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: frame.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(&textures[0]),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(&textures[1]),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::TextureView(&textures[2]),
+                },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::Sampler(&sampler),
+                },
+            ],
+        });
+
+        let high = level == Realism::High;
+        Self {
+            level,
+            group,
+            heart: Geometry::new(d, mesh),
+            overview: high.then(|| Geometry::new(d, crate::exterior::overview())),
+            vessels: [false, true].map(|detail| {
+                Geometry::new(
+                    d,
+                    if high {
+                        Mesh::realistic_vessels(a, detail)
+                    } else {
+                        Mesh::vessels(a, detail)
+                    },
+                )
+            }),
+        }
+    }
+}
 pub struct Gpu {
     frame: Buffer,
-    group: BindGroup,
+    bindings: BindGroupLayout,
+    atlas: std::sync::Arc<anatomy::Atlas>,
+    model: Option<Model>,
     sky: RenderPipeline,
     solid: RenderPipeline,
     ghost: RenderPipeline,
     particles: RenderPipeline,
-    vessels: [Geometry; 2],
-    heart: [Geometry; 2],
-    overview: Geometry,
+    section: Geometry,
     reference: Geometry,
     micro: Geometry,
     cells: [Geometry; 2],
@@ -133,9 +202,8 @@ pub struct Gpu {
 impl Gpu {
     pub fn new(
         d: &Device,
-        q: &Queue,
         format: TextureFormat,
-        a: &anatomy::Atlas,
+        a: std::sync::Arc<anatomy::Atlas>,
         blood: std::sync::Arc<simulation::blood::Blood>,
         compute: bool,
     ) -> Self {
@@ -144,12 +212,6 @@ impl Gpu {
             &[Frame::zeroed()],
             BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         );
-        let (exterior, textures) = crate::exterior::load(d, q);
-        let sampler = d.create_sampler(&SamplerDescriptor {
-            min_filter: FilterMode::Linear,
-            mag_filter: FilterMode::Linear,
-            ..Default::default()
-        });
         let texture_slot = |binding| BindGroupLayoutEntry {
             binding,
             visibility: ShaderStages::FRAGMENT,
@@ -181,32 +243,6 @@ impl Gpu {
                     visibility: ShaderStages::FRAGMENT,
                     ty: BindingType::Sampler(SamplerBindingType::Filtering),
                     count: None,
-                },
-            ],
-        });
-        let group = d.create_bind_group(&BindGroupDescriptor {
-            label: None,
-            layout: &bindings,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: frame.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::TextureView(&textures[0]),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: BindingResource::TextureView(&textures[1]),
-                },
-                BindGroupEntry {
-                    binding: 3,
-                    resource: BindingResource::TextureView(&textures[2]),
-                },
-                BindGroupEntry {
-                    binding: 4,
-                    resource: BindingResource::Sampler(&sampler),
                 },
             ],
         });
@@ -268,15 +304,15 @@ impl Gpu {
         let geo = |m| Geometry::new(d, m);
         Self {
             frame,
-            group,
+            model: None,
             sky: make("sky", false),
             solid: make("organ", true),
             ghost: make("organ", false),
             particles: make("cell", true),
-            vessels: [false, true].map(|detail| geo(Mesh::vessels(a, detail))),
-            overview: geo(crate::exterior::overview()),
-            heart: [geo(exterior), geo(Mesh::heart(a, true))],
-            reference: geo(Mesh::reference(a)),
+            bindings,
+            section: geo(Mesh::heart(&a, true)),
+            reference: geo(Mesh::reference(&a)),
+            atlas: a,
             micro: geo(Mesh::micro()),
             cells: [false, true].map(|detail| geo(Mesh::cell(detail))),
             instances,
@@ -287,6 +323,7 @@ impl Gpu {
     }
 }
 pub struct Draw {
+    pub realism: Realism,
     pub frame: Frame,
     pub detail: bool,
     pub heart_detail: bool,
@@ -297,13 +334,24 @@ pub struct Draw {
 impl CallbackTrait for Draw {
     fn prepare(
         &self,
-        _: &Device,
+        d: &Device,
         q: &Queue,
         _: &ScreenDescriptor,
         enc: &mut CommandEncoder,
         res: &mut CallbackResources,
     ) -> Vec<CommandBuffer> {
         let g = res.get_mut::<Gpu>().unwrap();
+        if g.model.as_ref().map(|m| m.level) != Some(self.realism) {
+            g.model = None;
+            g.model = Some(Model::new(
+                d,
+                q,
+                &g.frame,
+                &g.bindings,
+                &g.atlas,
+                self.realism,
+            ));
+        }
         q.write_buffer(&g.frame, 0, bytemuck::bytes_of(&self.frame));
         if self.reset {
             g.fallback.clone_from(&g.blood.seeds);
@@ -335,18 +383,25 @@ impl CallbackTrait for Draw {
         res: &CallbackResources,
     ) {
         let g = res.get::<Gpu>().unwrap();
+        let model = g.model.as_ref().expect("prepared anatomy");
         let mode = self.frame.view[0] as usize;
         let micro = mode == 2;
         pass.set_pipeline(&g.sky);
-        pass.set_bind_group(0, &g.group, &[]);
+        pass.set_bind_group(0, &model.group, &[]);
         pass.draw(0..3, 0..1);
         pass.set_pipeline(&g.solid);
         if micro {
             g.micro.draw(pass, 1)
-        } else if mode == 0 && !self.heart_detail {
-            g.overview.draw(pass, 1)
+        } else if mode == 1 {
+            g.section.draw(pass, 1)
+        } else if !self.heart_detail {
+            model
+                .overview
+                .as_ref()
+                .unwrap_or(&model.heart)
+                .draw(pass, 1)
         } else {
-            g.heart[usize::from(mode == 1)].draw(pass, 1)
+            model.heart.draw(pass, 1)
         }
         if self.show_cells {
             pass.set_pipeline(&g.particles);
@@ -356,7 +411,7 @@ impl CallbackTrait for Draw {
         }
         if !micro {
             pass.set_pipeline(&g.solid);
-            g.vessels[usize::from(self.detail)].draw(pass, 1);
+            model.vessels[usize::from(self.detail)].draw(pass, 1);
             if self.references && mode == 0 {
                 pass.set_pipeline(&g.ghost);
                 g.reference.draw(pass, 1);

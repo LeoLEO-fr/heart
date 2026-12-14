@@ -43,6 +43,8 @@ fn meshes_are_finite_and_indexed() {
         Mesh::reference(&a),
         Mesh::vessels(&a, true),
         Mesh::vessels(&a, false),
+        Mesh::realistic_vessels(&a, true),
+        Mesh::realistic_vessels(&a, false),
         Mesh::micro(),
         Mesh::cell(true),
         Mesh::cell(false),
@@ -56,4 +58,38 @@ fn meshes_are_finite_and_indexed() {
                 .all(|x| x.is_finite())
         );
     }
+}
+
+#[test]
+fn vessel_walls_preserve_flow_centerlines() {
+    let a = Atlas::build();
+    let mesh = Mesh::realistic_vessels(&a, true);
+    let mut rings = mesh
+        .vertices
+        .chunk_by(|x, y| x.meta[0] == y.meta[0] && x.anchor == y.anchor);
+    for (id, part) in a.parts.iter().enumerate().filter(|(_, p)| p.vessel()) {
+        for (k, point) in part.points.iter().enumerate() {
+            let ring = rings.next().unwrap();
+            let v = ring[0];
+            assert_eq!(v.meta[0], id as f32);
+            assert_eq!(v.meta[1], part.circuit as f32);
+            assert_eq!(v.anchor, point.extend(0.).to_array());
+            assert_eq!(
+                v.normal[3],
+                part.oxygen_at(k as f32 / (part.points.len() - 1) as f32)
+            );
+            assert_eq!(
+                v.position[3],
+                match part.kind {
+                    Kind::Artery => 13.,
+                    Kind::Vein => 14.,
+                    Kind::Bed => 15.,
+                    _ => unreachable!(),
+                }
+            );
+            let last = ring.last().unwrap();
+            assert_eq!((v.meta[2], last.meta[2]), (0., 1.));
+        }
+    }
+    assert!(rings.next().is_none());
 }

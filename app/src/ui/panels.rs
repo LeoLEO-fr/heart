@@ -43,6 +43,23 @@ impl Atlas {
             x += w;
         }
         let p = r.right_center() - vec2(215., 17.);
+        let settings = box_at(p - vec2(42., 0.), 34., 34.);
+        let button = hit(ui, settings, "settings").on_hover_text(tr("Settings"));
+        tile(
+            ui,
+            settings,
+            if self.settings {
+                ACTIVE
+            } else if button.hovered() {
+                EDGE
+            } else {
+                TILE
+            },
+        );
+        icon(ui, settings.center(), "sliders", WHITE);
+        if button.clicked() {
+            self.settings = !self.settings;
+        }
         let pause = box_at(p, 109., 34.);
         let response = hit(ui, pause, "pause").on_hover_text(tr("Space"));
         tile(ui, pause, if response.hovered() { EDGE } else { ACTIVE });
