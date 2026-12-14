@@ -1,0 +1,137 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  VERSION: ${{ github.ref_name }}
+
+jobs:
+  build:
+    name: build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # --- Linux ---
+          - target: x86_64-unknown-linux-gnu
+            name: linux-x86_64
+            runner: ubuntu-latest
+            ext: ""
+            cross: ""
+          - target: aarch64-unknown-linux-gnu
+            name: linux-arm64
+            runner: ubuntu-latest
+            ext: ""
+            cross: zigbuild
+          # --- macOS ---
+          - target: aarch64-apple-darwin
+            name: macos-arm64
+            runner: macos-latest
+            ext: ""
+            cross: ""
+          - target: x86_64-apple-darwin
+            name: macos-x86_64
+            runner: macos-latest
+            ext: ""
+            cross: target
+          # --- Windows ---
+          - target: x86_64-pc-windows-msvc
+            name: windows-x86_64
+            runner: windows-latest
+            ext: ".exe"
+            cross: ""
+          - target: aarch64-pc-windows-msvc
+            name: windows-arm64
+            runner: ubuntu-latest
+            ext: ".exe"
+            cross: xwin
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Add target
+        run: rustup target add "${{ matrix.target }}"
+
+      - uses: Swatinem/rust-cache@v2
+
+      # --- Linux arm64: cross-compile with zig ---
+      - name: Install zig + cargo-zigbuild
+        if: matrix.cross == 'zigbuild'
+        run: |
+          ZIG=0.13.0
+          curl -sSL "https://ziglang.org/download/${ZIG}/zig-linux-x86_64-${ZIG}.tar.xz" -o zig.tar.xz
+          tar -xf zig.tar.xz
+          echo "$PWD/zig-linux-x86_64-${ZIG}" >> "$GITHUB_PATH"
+          cargo install --locked cargo-zigbuild
+
+      # --- Windows arm64: cross-compile with xwin (clang is preinstalled) ---
+      - name: Install cargo-xwin
+        if: matrix.cross == 'xwin'
+        run: |
+          rustup component add llvm-tools
+          cargo install --locked cargo-xwin
+
+      - name: Build
+        run: |
+          case "${{ matrix.cross }}" in
+            zigbuild) cargo zigbuild --release --locked --target "${{ matrix.target }}" -p pulse-atlas ;;
+            xwin)     cargo xwin build --release --locked --target "${{ matrix.target }}" -p pulse-atlas ;;
+            *)        cargo build  --release --locked --target "${{ matrix.target }}" -p pulse-atlas ;;
+          esac
+
+      - name: Stage binary
+        run: |
+          mkdir -p stage
+          cp "target/${{ matrix.target }}/release/pulse-atlas${{ matrix.ext }}" stage/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-atlas-${{ matrix.name }}
+          path: stage
+
+  release:
+    name: package & publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pulse-atlas-*
+          path: dl
+
+      - name: Package archives
+        run: |
+          mkdir -p dist
+          for d in dl/pulse-atlas-*/; do
+            plat="$(basename "$d")"; plat="${plat#pulse-atlas-}"
+            bin="$(find "$d" -maxdepth 2 -type f -name 'pulse-atlas*' | head -n1)"
+            binname="$(basename "$bin")"
+            case "$plat" in
+              windows-*)
+                ( cd "$d" && python3 -m zipfile -c "$GITHUB_WORKSPACE/dist/pulse-atlas-${VERSION}-${plat}.zip" "$binname" )
+                ;;
+              *)
+                tar -czf "dist/pulse-atlas-${VERSION}-${plat}.tar.gz" -C "$d" "$binname"
+                ;;
+            esac
+          done
+          ls -la dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
