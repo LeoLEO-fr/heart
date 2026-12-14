@@ -63,3 +63,7 @@ SMALL=1 PULSE_CPU=1 cargo test --locked capture -- --ignored
 ```
 
 The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider and pause, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same five PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE) for the full text.
