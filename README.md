@@ -1,14 +1,22 @@
 # Pulse Atlas
 
-A native, offline educational simulator of pulmonary and systemic circulation. The application uses Rust, wgpu, Vulkan, WGSL, glam, and egui through eframe. All geometry and shaders ship inside the binary. The schematic anatomy, hemodynamics, and synthetic ECG are intended for teaching. They have no clinical or diagnostic use.
+A native, offline educational simulator of pulmonary and systemic circulation. The application uses Rust, wgpu, Metal on macOS, Vulkan on Linux, WGSL, glam, and egui through eframe. All geometry and shaders ship inside the binary. The schematic anatomy, hemodynamics, and synthetic ECG are intended for teaching. They have no clinical or diagnostic use.
 
 ![Pulse Atlas anatomy, heart section, microscopy and pulmonary circulation](docs/Preview.png)
 
 ## Launch
 
-The interface opens in Russian. To switch to English, launch with `./pulse-atlas --en` or `cargo run --release --locked -- --en`.
+On first launch the interface opens in Russian. Click the sliders beside Pause, then choose **Язык → English**. The app saves your choice. The `--en` flag still starts the current session in English.
 
-Интерфейс по умолчанию на русском языке. Для запуска на английском добавьте параметр `--en`.
+Язык и качество графики можно изменить в настройках. Нажмите кнопку с ползунками слева от кнопки паузы.
+
+### macOS on Apple Silicon
+
+Open the ARM64 DMG and drag **Pulse Atlas** into **Applications**. The app uses Metal and targets macOS 11 or later. This build is ad hoc signed and has no Apple notarization. macOS may block it on first launch. Verify the checksum and source before deciding whether to open it.
+
+To package locally on an Apple Silicon Mac with Rust and Xcode command line tools, run `bash packaging/macos/package.sh /path/to/THIRD-PARTY.txt` from the repository root with the dependency notices from the release.
+
+### Linux
 
 
 The prebuilt **Linux x86-64** executable requires glibc 2.39 or newer, a graphical X11 or Wayland session, libxkbcommon, the Vulkan loader, and a working Vulkan driver. Extract the archive and run `./pulse-atlas`. If needed, use `chmod +x pulse-atlas` first. The app expects an adapter capable of 4× MSAA and a depth attachment. Development and testing used stable Rust 1.100.1. On a system with an older glibc, build locally.
@@ -19,11 +27,11 @@ From the workspace root with stable Rust, Cargo, a C linker, and desktop graphic
 cargo run --release --locked
 ```
 
-Cargo fetches dependencies on the first build. There is no server, runtime asset download, browser, or Tokio runtime. Vulkan is the default backend. The standard wgpu environment override `WGPU_BACKEND` is honored for troubleshooting. Set `PULSE_CPU=1` to test CPU particle updates while keeping the wgpu renderer. Software Vulkan is suitable for testing but can be slow.
+Cargo fetches dependencies on the first build. There is no server, runtime asset download, browser, or Tokio runtime. Metal is the default backend on macOS and Vulkan is the default on Linux. The standard wgpu environment override `WGPU_BACKEND` is honored for troubleshooting. Set `PULSE_CPU=1` to test CPU particle updates while keeping the wgpu renderer. Software Vulkan is suitable for testing but can be slow.
 
 ## Settings
 
-Click the sliders button immediately to the left of Pause, then choose **Settings → Realism level** (**Настройки → Уровень реализма**). Changes apply when the renderer loads the selected meshes. Switching may briefly pause drawing. Camera position, blood particles and physiology are preserved.
+Click the sliders button immediately to the left of Pause, then choose **Language** (**Язык**) or **Graphics quality** (**Качество графики**). Changes apply when the renderer loads the selected meshes. Switching may briefly pause drawing. Camera position, blood particles and physiology are preserved.
 
 | Level | Heart in close views | Blood vessels |
 | --- | --- | --- |
@@ -33,7 +41,7 @@ Click the sliders button immediately to the left of Pause, then choose **Setting
 
 ![Low, Medium and High from left to right](docs/Realism.jpg)
 
-On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it and is saved in `$XDG_CONFIG_HOME/pulse-atlas/realism` (normally `~/.config/pulse-atlas/realism`). Delete that file to restore automatic selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
+On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language` and `realism`. Delete `realism` to restore automatic quality selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
 
 ## Explore
 

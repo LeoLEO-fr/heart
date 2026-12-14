@@ -45,7 +45,8 @@ pub struct Atlas {
     following: bool,
     guide: Cell,
     history: usize,
-    backend: String,
+    backend: wgpu::Backend,
+    tracer_backend: &'static str,
     software: bool,
     extra: bool,
     detail: bool,
@@ -71,18 +72,13 @@ impl Atlas {
                 <= d.limits().max_storage_buffer_binding_size as usize
             && std::env::var_os("PULSE_CPU").is_none();
         let gpu = Gpu::new(d, format, anatomy.clone(), blood.clone(), compute);
-        let backend = format!(
-            "{:?}  /  {}  ·  {}",
-            adapter.get_info().backend,
-            tr("tracers"),
-            if !compute {
-                tr("CPU")
-            } else if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-                tr("software compute")
-            } else {
-                tr("GPU")
-            }
-        );
+        let tracer_backend = if !compute {
+            "CPU"
+        } else if software {
+            "software compute"
+        } else {
+            "GPU"
+        };
         let mut style = Style {
             visuals: Visuals::dark(),
             ..Default::default()
@@ -124,7 +120,8 @@ impl Atlas {
                 following: false,
                 guide,
                 history: 5,
-                backend,
+                backend: adapter.get_info().backend,
+                tracer_backend,
                 software,
                 realism: Realism::load(software),
                 settings: false,
@@ -218,12 +215,28 @@ impl Atlas {
         if self.settings {
             let mut open = true;
             Window::new(tr("Settings"))
+                .id(eframe::egui::Id::new("preferences"))
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .show(ctx, |ui| {
-                    ui.label(tr("Realism level"));
+                    ui.set_min_width(304.);
+                    ui.label(tr("Language"));
+                    ui.horizontal(|ui| {
+                        let mut english = crate::locale::english();
+                        for (value, label) in [(false, "Русский"), (true, "English")] {
+                            if ui.selectable_value(&mut english, value, label).clicked() {
+                                self.save_failed = crate::locale::select(value).is_err();
+                                ctx.send_viewport_cmd(ViewportCommand::Title(
+                                    tr("Pulse Atlas  ·  Cardiovascular Simulator").to_owned(),
+                                ));
+                                ctx.request_repaint();
+                            }
+                        }
+                    });
+                    ui.separator();
+                    ui.label(tr("Graphics quality"));
                     ui.horizontal(|ui| {
                         for level in Realism::ALL {
                             if ui

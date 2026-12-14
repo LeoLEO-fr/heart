@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use crate::preferences;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Realism {
@@ -15,13 +15,6 @@ impl Realism {
             Self::High => "High",
         }
     }
-    fn path() -> Option<PathBuf> {
-        env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
-            .map(|p| p.join("pulse-atlas/realism"))
-    }
     fn choose(saved: &str, software: bool, threads: usize) -> Self {
         Self::ALL
             .into_iter()
@@ -35,9 +28,7 @@ impl Realism {
             })
     }
     pub fn load(software: bool) -> Self {
-        let saved = Self::path()
-            .and_then(|p| fs::read_to_string(p).ok())
-            .unwrap_or_default();
+        let saved = preferences::load("realism");
         Self::choose(
             &saved,
             software,
@@ -45,9 +36,7 @@ impl Realism {
         )
     }
     pub fn save(self) -> std::io::Result<()> {
-        let p = Self::path().ok_or_else(|| std::io::Error::other("Missing config directory"))?;
-        fs::create_dir_all(p.parent().unwrap())?;
-        fs::write(p, self.name())
+        preferences::save("realism", self.name())
     }
 }
 
@@ -61,4 +50,12 @@ fn startup_level() {
     for level in Realism::ALL {
         assert_eq!(Realism::choose(level.name(), true, 1), level);
     }
+}
+
+#[test]
+fn saved_quality_overrides_hardware_default() {
+    Realism::High.save().unwrap();
+    assert_eq!(Realism::load(true), Realism::High);
+    Realism::Low.save().unwrap();
+    assert_eq!(Realism::load(false), Realism::Low);
 }

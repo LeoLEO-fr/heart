@@ -353,7 +353,16 @@ impl Atlas {
                     ui.checkbox(&mut self.cells, tr("Cells"));
                     ui.checkbox(&mut self.references, tr("Reference anatomy"));
                 });
-                ui.label(RichText::new(&self.backend).size(12.).color(SUB));
+                ui.label(
+                    RichText::new(format!(
+                        "{:?}  /  {}  ·  {}",
+                        self.backend,
+                        tr("tracers"),
+                        tr(self.tracer_backend)
+                    ))
+                    .size(12.)
+                    .color(SUB),
+                );
                 ui.add_space(16.);
             },
         );

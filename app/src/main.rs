@@ -1,5 +1,6 @@
 mod exterior;
 mod locale;
+mod preferences;
 mod realism;
 use locale::tr;
 mod camera;
@@ -21,7 +22,12 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
-        setup.instance_descriptor.backends = wgpu::Backends::VULKAN.with_env();
+        let backend = if cfg!(target_os = "macos") {
+            wgpu::Backends::METAL
+        } else {
+            wgpu::Backends::VULKAN
+        };
+        setup.instance_descriptor.backends = backend.with_env();
     }
     eframe::run_native(
         tr("Pulse Atlas  ·  Cardiovascular Simulator"),

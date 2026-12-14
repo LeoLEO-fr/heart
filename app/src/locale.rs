@@ -1,20 +1,43 @@
 //! Keep English keys stable for anatomy lookup and mesh export.
-use std::sync::LazyLock;
-static ENGLISH: LazyLock<bool> = LazyLock::new(|| std::env::args_os().any(|s| s == "--en"));
+use crate::preferences;
+use std::sync::{
+    LazyLock,
+    atomic::{AtomicBool, Ordering},
+};
+
+static ENGLISH: LazyLock<AtomicBool> = LazyLock::new(|| {
+    AtomicBool::new(
+        std::env::args_os().any(|s| s == "--en") || preferences::load("language").trim() == "en",
+    )
+});
+
+pub fn english() -> bool {
+    ENGLISH.load(Ordering::Relaxed)
+}
+pub fn select(english: bool) -> std::io::Result<()> {
+    ENGLISH.store(english, Ordering::Relaxed);
+    preferences::save("language", if english { "en" } else { "ru" })
+}
+
 pub fn number(value: String) -> String {
-    if *ENGLISH {
+    if english() {
         value
     } else {
         value.replace('.', ",")
     }
 }
 pub fn tr(key: &str) -> &str {
-    if *ENGLISH {
+    if english() {
         return key;
     }
+    russian(key)
+}
+
+fn russian(key: &str) -> &str {
     match key {
         "Settings" => "Настройки",
-        "Realism level" => "Уровень реализма",
+        "Language" => "Язык",
+        "Graphics quality" => "Качество графики",
         "Low" => "Низкий",
         "Medium" => "Средний",
         "High" => "Высокий",
@@ -300,7 +323,19 @@ pub fn tr(key: &str) -> &str {
 fn russian_anatomy_coverage() {
     for p in anatomy::Atlas::build().parts {
         for key in [p.name.as_str(), p.info, p.direction] {
-            assert_ne!(tr(key), key, "Missing Russian translation for {key}");
+            assert_ne!(russian(key), key, "Missing Russian translation for {key}");
         }
     }
+}
+
+#[test]
+fn language_switch_changes_live_labels_and_persists() {
+    select(true).unwrap();
+    assert_eq!(tr("Graphics quality"), "Graphics quality");
+    assert_eq!(number("1.25".into()), "1.25");
+    assert_eq!(preferences::load("language"), "en");
+    select(false).unwrap();
+    assert_eq!(tr("Graphics quality"), "Качество графики");
+    assert_eq!(number("1.25".into()), "1,25");
+    assert_eq!(preferences::load("language"), "ru");
 }
