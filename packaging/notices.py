@@ -4,6 +4,10 @@ from pathlib import Path
 import subprocess
 import sys
 
+# License texts may contain replacement characters (errors="replace"); on
+# Windows stdout defaults to cp1252, which cannot encode them.
+sys.stdout.reconfigure(encoding="utf-8")
+
 metadata = json.loads(subprocess.check_output([
     "cargo", "metadata", "--locked", "--format-version", "1",
     "--filter-platform", sys.argv[1],
