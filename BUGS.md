@@ -1,5 +1,16 @@
 # BUGS.md — code review findings
 
+## Resolution in v0.1.5
+
+All four findings have regression coverage. The original review below refers to earlier code and line numbers.
+
+1. **Part names.** Repeated names are intentional for paired structures and branching networks. `Atlas::named` now returns every matching ID. `unique` rejects missing and ambiguous names. `ipsilateral` finds the nearest match on the same side as a reference structure. Carotid and femoral labels now select the patient’s right side explicitly. Each lung opens a capillary bed on its own side. See `names_and_sides_are_explicit`.
+2. **Microscopic motion.** The renderer uses `scene.wgsl` for this mode. Accumulators now use double precision. The renderer applies the radial speed profile before wrapping each cell’s distance and angles for the GPU. See `subframe_motion_survives_long_sessions` and `micro_motion_wraps_each_cell_without_jumps`.
+3. **Short paths.** Smoothing returns an empty vector for no points and preserves a single point. Vessel construction checks that the input has at least two nodes and reports the vessel name on invalid data. See `smooth_short_paths`.
+4. **ECG timing.** The original code preserved stored samples. Repeated subtraction in single precision could defer a sample at an exact boundary, including the 25th sample in a 100 ms tick. History now advances from the phase at the start of each tick and carries only the fractional sample count. See `ecg_rate_edit_between_samples`.
+
+## Original review
+
 Manual review of all 22 `.rs`/`.wgsl` sources (anatomy, simulation, app, shaders),
 plus `cargo test --locked -p simulation --test model` (passes: 3209 parts,
 546 933 segments, 9244 seed cells; default params → 5.04 L/min, 120/80 mmHg).

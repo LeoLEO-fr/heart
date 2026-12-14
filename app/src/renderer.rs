@@ -186,6 +186,7 @@ pub struct Gpu {
     micro: Geometry,
     cells: [Geometry; 2],
     instances: Buffer,
+    micro_instances: Buffer,
     compute: Option<(ComputePipeline, BindGroup)>,
     blood: std::sync::Arc<simulation::blood::Blood>,
     fallback: Vec<Cell>,
@@ -313,6 +314,11 @@ impl Gpu {
             micro: geo(Mesh::micro()),
             cells: [false, true].map(|detail| geo(Mesh::cell(detail))),
             instances,
+            micro_instances: buffer(
+                d,
+                &[Cell::zeroed(); MICRO_COUNT],
+                BufferUsages::VERTEX | BufferUsages::COPY_DST,
+            ),
             fallback: if compute.is_none() || cfg!(test) {
                 blood.seeds.clone()
             } else {
@@ -323,7 +329,32 @@ impl Gpu {
         }
     }
 }
+const MICRO_COUNT: usize = 132;
+
+// Match the radial hash in scene.wgsl. Reducing the shared distance modulo
+// the lumen length before applying the parabolic profile would cause jumps.
+fn micro_instance(index: usize, distance: f64) -> Cell {
+    let x = 2_f32 * 0.1031;
+    let y = (index as f32 * 0.11369).fract();
+    let z = 2_f32 * 0.13787;
+    let dot = x * (y + 19.19) + y * (z + 19.19) + z * (x + 19.19);
+    let rho = (((x + dot) + (y + dot)) * (z + dot)).fract().sqrt() * 0.72;
+    let travel = distance * (1. - f64::from(rho).powi(2));
+    let turn = index as f64 + travel * 0.35;
+    let wrap = |angle: f64| angle.rem_euclid(std::f64::consts::TAU) as f32;
+    Cell {
+        pos: [
+            travel.rem_euclid(30.) as f32,
+            rho,
+            wrap(turn),
+            wrap(turn * 0.28),
+        ],
+        ..Cell::zeroed()
+    }
+}
+
 pub struct Draw {
+    pub micro_distance: f64,
     pub realism: Realism,
     pub frame: Frame,
     pub detail: bool,
@@ -366,6 +397,11 @@ impl CallbackTrait for Draw {
                 };
                 Geometry::new(d, mesh)
             });
+        }
+        if self.frame.view[0] == 2. && self.show_cells {
+            let cells: [Cell; MICRO_COUNT] =
+                std::array::from_fn(|i| micro_instance(i, self.micro_distance));
+            q.write_buffer(&g.micro_instances, 0, bytemuck::cast_slice(&cells));
         }
         q.write_buffer(&g.frame, 0, bytemuck::bytes_of(&self.frame));
         if self.reset {
@@ -424,11 +460,16 @@ impl CallbackTrait for Draw {
         }
         if self.show_cells {
             pass.set_pipeline(&g.particles);
-            pass.set_vertex_buffer(1, g.instances.slice(..));
+            let instances = if micro {
+                &g.micro_instances
+            } else {
+                &g.instances
+            };
+            pass.set_vertex_buffer(1, instances.slice(..));
             g.cells[usize::from(micro)].draw(
                 pass,
                 if micro {
-                    132
+                    MICRO_COUNT as u32
                 } else {
                     g.blood.seeds.len() as u32
                 },
@@ -474,4 +515,26 @@ impl Gpu {
             assert!((c.data[0] - reference.data[0]).abs() < 0.001);
         }
     }
+}
+
+#[test]
+fn micro_motion_wraps_each_cell_without_jumps() {
+    for i in 0..MICRO_COUNT {
+        let start = 100_000_000.;
+        let a = micro_instance(i, start).pos;
+        let b = micro_instance(i, start + 0.05).pos;
+        let step = 0.05 * (1. - a[1] * a[1]);
+        for (axis, period, scale) in [
+            (0, 30., 1.),
+            (2, std::f32::consts::TAU, 0.35),
+            (3, std::f32::consts::TAU, 0.35 * 0.28),
+        ] {
+            assert!((0. ..period).contains(&a[axis]));
+            assert!(((b[axis] - a[axis]).rem_euclid(period) - step * scale).abs() < 0.00001);
+        }
+    }
+    let a = micro_instance(0, 0.).pos;
+    let boundary = 30. / (1. - f64::from(a[1]).powi(2));
+    assert!(micro_instance(0, boundary - 0.01).pos[0] > 29.98);
+    assert!(micro_instance(0, boundary + 0.01).pos[0] < 0.02);
 }

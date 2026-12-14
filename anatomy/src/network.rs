@@ -10,6 +10,7 @@ struct Branch {
 }
 impl Atlas {
     fn path(&mut self, name: &str, k: Kind, lung: bool, r: f32, nodes: &[Vec3]) -> Id {
+        assert!(nodes.len() >= 2, "Vessel {name} needs at least two nodes");
         let points = smooth(nodes);
         let length = points.windows(2).map(|p| p[0].distance(p[1])).sum();
         let oxygen = if (k == Vein) == lung { 1. } else { 0. };

@@ -186,12 +186,32 @@ impl Atlas {
         a.network();
         a
     }
-    pub fn named(&self, name: &str) -> Id {
-        self.parts.iter().position(|p| p.name == name).unwrap()
+    /// Paired vessels and branches share display names. IDs identify individual parts.
+    pub fn named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = Id> + 'a {
+        self.parts
+            .iter()
+            .enumerate()
+            .filter_map(move |(id, p)| (p.name == name).then_some(id))
+    }
+    pub fn unique(&self, name: &str) -> Option<Id> {
+        let mut ids = self.named(name);
+        let id = ids.next()?;
+        ids.next().is_none().then_some(id)
+    }
+    /// +X is the patient's left. Choose the closest match on the requested side.
+    pub fn ipsilateral(&self, name: &str, reference: Id) -> Option<Id> {
+        let origin = self.parts.get(reference)?.center;
+        let distance = |id: &Id| self.parts[*id].center.distance_squared(origin);
+        self.named(name)
+            .filter(|&id| self.parts[id].center.x * origin.x > 0.)
+            .min_by(|a, b| distance(a).total_cmp(&distance(b)))
     }
 }
 
 fn smooth(nodes: &[Vec3]) -> Vec<Vec3> {
+    let Some(&last) = nodes.last() else {
+        return Vec::new();
+    };
     let mut pts = vec![];
     for i in 0..nodes.len() - 1 {
         let a = nodes[i];
@@ -204,6 +224,15 @@ fn smooth(nodes: &[Vec3]) -> Vec<Vec3> {
             pts.push(a + (m + ((b - a) * 3. - m * 2. - n + ((a - b) * 2. + m + n) * t) * t) * t);
         }
     }
-    pts.push(*nodes.last().unwrap());
+    pts.push(last);
     pts
+}
+
+#[test]
+fn smooth_short_paths() {
+    assert!(smooth(&[]).is_empty());
+    assert_eq!(smooth(&[Vec3::Y]), [Vec3::Y]);
+    let line = smooth(&[Vec3::ZERO, Vec3::X]);
+    assert_eq!(line.first(), Some(&Vec3::ZERO));
+    assert_eq!(line.last(), Some(&Vec3::X));
 }

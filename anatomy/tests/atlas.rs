@@ -93,3 +93,37 @@ fn vessel_walls_preserve_flow_centerlines() {
     }
     assert!(rings.next().is_none());
 }
+
+#[test]
+fn names_and_sides_are_explicit() {
+    let a = Atlas::build();
+    assert_eq!(a.unique("Missing vessel"), None);
+    for name in [
+        "Descending aorta",
+        "Azygos vein",
+        "Thoracic aorta",
+        "Lobar artery",
+        "Lobar vein",
+    ] {
+        assert!(a.named(name).count() > 1);
+        assert_eq!(a.unique(name), None);
+    }
+    for name in [
+        "Superior vena cava",
+        "Pulmonary trunk",
+        "Left superior pulmonary vein",
+        "Left pulmonary artery",
+        "Abdominal aorta",
+    ] {
+        assert!(a.unique(name).is_some(), "{name}");
+    }
+    for name in [
+        "Common carotid artery",
+        "Femoral artery",
+        "Alveolar capillaries",
+    ] {
+        let right = a.ipsilateral(name, RIGHT_LUNG).unwrap();
+        let left = a.ipsilateral(name, LEFT_LUNG).unwrap();
+        assert!(a.parts[right].center.x < 0. && a.parts[left].center.x > 0.);
+    }
+}

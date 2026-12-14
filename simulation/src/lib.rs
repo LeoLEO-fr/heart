@@ -47,8 +47,8 @@ pub struct Sim {
     pub beat: Beat,
     pub history: History,
     pub paused: bool,
-    travel: f32,
-    steady: f32,
+    travel: f64,
+    steady: f64,
 }
 impl Default for Sim {
     fn default() -> Self {
@@ -64,9 +64,10 @@ impl Default for Sim {
     }
 }
 impl Sim {
-    pub fn microscopic_distance(&self, p: &anatomy::Part) -> f32 {
+    pub fn microscopic_distance(&self, p: &anatomy::Part) -> f64 {
         let (speed, transmission) = blood::profile(p);
-        (self.steady + transmission * (self.travel - self.steady)) * speed / 29.
+        (self.steady + f64::from(transmission) * (self.travel - self.steady)) * f64::from(speed)
+            / 29.
     }
     pub fn tick(&mut self, elapsed: f32) -> [f32; 4] {
         let p = self.params;
@@ -75,15 +76,35 @@ impl Sim {
         } else {
             elapsed.min(0.1) * p.speed
         };
-        self.beat.phase = (self.beat.phase + dt * p.hr / 60.).fract();
         self.history.advance(self.beat.phase, p.hr, dt);
+        self.beat.phase = (self.beat.phase + dt * p.hr / 60.).fract();
         let [_, _, out, inlet] = self.beat.motion(p.sv);
         let press = p.pressure();
         let amplitude = ((press.0 - press.1) / (press.0 + 2. * press.1) * 3.).clamp(0., 0.9);
         let pulse = 1. + amplitude * (out / 0.30 - 1.);
         let travel = dt * p.output() / 5.04 / p.diameter.powi(2);
-        self.travel += travel * pulse * 4.;
-        self.steady += travel * 4.;
+        self.travel += f64::from(travel) * f64::from(pulse) * 4.;
+        self.steady += f64::from(travel) * 4.;
         [travel, pulse, out / 0.30, inlet / 0.535]
     }
+}
+
+#[test]
+fn subframe_motion_survives_long_sessions() {
+    let a = anatomy::Atlas::build();
+    let p = &a.parts[anatomy::AORTA];
+    let mut long = Sim {
+        travel: 1e8,
+        steady: 1e8,
+        ..Sim::default()
+    };
+    let mut fresh = Sim::default();
+    let start = long.microscopic_distance(p);
+    long.tick(1. / 60.);
+    fresh.tick(1. / 60.);
+    assert!((long.microscopic_distance(p) - start - fresh.microscopic_distance(p)).abs() < 1e-7);
+    long.paused = true;
+    let frozen = long.microscopic_distance(p);
+    long.tick(0.1);
+    assert_eq!(long.microscopic_distance(p), frozen);
 }

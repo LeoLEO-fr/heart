@@ -76,13 +76,13 @@ fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
         let k=f32(index);
         let offset=hash(vec2f(k,3.));
         let angle=k*2.39996;
-        let rho=sqrt(hash(vec2f(2.,k)))*.72;
-        let travel=frame.options.y*(1.-rho*rho);
+        let rho=pos.y;
+        let travel=pos.x;
         let x=fract(offset+travel/30.)*30.-15.;
         let yz=vec2f(cos(angle),sin(angle))*rho*2.*frame.options.x;
-        let turn=k+travel*.35;
-        p=vec3f(x,yz)+rotate(i.p.xyz,turn,angle+turn*.28)*.34;
-        normal=rotate(normal,turn,angle+turn*.28);
+        let turn=pos.z;
+        p=vec3f(x,yz)+rotate(i.p.xyz,turn,angle+pos.w)*.34;
+        normal=rotate(normal,turn,angle+pos.w);
         o=frame.options.z+frame.options.w*smoothstep(-5.,5.,x);
         c=0.;
     }

@@ -11,7 +11,7 @@ pub fn ecg(phase: f32) -> f32 {
 }
 pub struct History {
     pub samples: VecDeque<f32>,
-    remainder: f32,
+    remainder: f64,
 }
 impl History {
     pub fn new(hr: f32) -> Self {
@@ -23,13 +23,16 @@ impl History {
             remainder: 0.,
         }
     }
-    pub fn advance(&mut self, phase: f32, hr: f32, dt: f32) {
-        self.remainder += dt;
-        while self.remainder >= 1. / HZ {
-            self.remainder -= 1. / HZ;
+    /// Sample forward within this tick. The carried fraction is measured in
+    /// samples, and the starting phase already includes all previous rates.
+    pub fn advance(&mut self, start_phase: f32, hr: f32, dt: f32) {
+        let total = self.remainder + f64::from(dt * HZ);
+        let cycles_per_sample = f64::from(hr) / f64::from(60. * HZ);
+        for i in 1..=total.floor() as usize {
+            let phase = f64::from(start_phase) + (i as f64 - self.remainder) * cycles_per_sample;
             self.samples.pop_front();
-            self.samples
-                .push_back(ecg((phase - self.remainder * hr / 60.).rem_euclid(1.)));
+            self.samples.push_back(ecg(phase.fract() as f32));
         }
+        self.remainder = total.fract();
     }
 }

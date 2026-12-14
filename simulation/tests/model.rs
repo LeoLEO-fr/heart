@@ -131,3 +131,30 @@ fn shared_segments_preserve_every_route() {
     }
     assert_eq!(k, segments.routes.len());
 }
+
+#[test]
+fn ecg_rate_edit_between_samples() {
+    let mut sim = Sim::default();
+    sim.params.hr = 60.;
+    sim.beat.phase = 0.22;
+    sim.tick(0.002);
+    let before = sim.history.samples.clone();
+    sim.params.hr = 120.;
+    sim.tick(0.010);
+    // At 4, 8 and 12 ms, the first 2 ms were still at 60 BPM.
+    let samples = &sim.history.samples;
+    assert!(samples.iter().take(HISTORY - 3).eq(before.iter().skip(3)));
+    for (i, phase) in [0.226, 0.234, 0.242].into_iter().enumerate() {
+        assert!((samples[HISTORY - 3 + i] - ecg(phase)).abs() < 0.00001);
+    }
+    let before = samples.clone();
+    sim.params.hr = 45.;
+    sim.tick(0.1);
+    assert!(
+        sim.history
+            .samples
+            .iter()
+            .take(HISTORY - 25)
+            .eq(before.iter().skip(25))
+    );
+}

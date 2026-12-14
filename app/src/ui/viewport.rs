@@ -100,7 +100,7 @@ impl Atlas {
             flow,
             options: [
                 self.sim.params.diameter,
-                self.sim.microscopic_distance(part),
+                0.,
                 part.oxygen,
                 part.oxygen_at(1.) - part.oxygen,
             ],
@@ -114,6 +114,7 @@ impl Atlas {
             r,
             Draw {
                 realism: self.realism,
+                micro_distance: self.sim.microscopic_distance(part),
                 frame,
                 detail: self.detail,
                 heart_detail: pose.eye().length() < 90.,
@@ -350,34 +351,44 @@ impl Atlas {
         let cut = self.mode == 1;
         let list = if cut {
             vec![
-                (an::RA, -1., 0.33),
-                (an::TRICUSPID, -1., 0.48),
-                (an::RV, -1., 0.69),
-                (an::PULMONIC, -1., 0.19),
-                (an::LA, 1., 0.33),
-                (an::MITRAL, 1., 0.48),
-                (an::LV, 1., 0.69),
-                (an::AORTIC, 1., 0.19),
+                (Some(an::RA), -1., 0.33),
+                (Some(an::TRICUSPID), -1., 0.48),
+                (Some(an::RV), -1., 0.69),
+                (Some(an::PULMONIC), -1., 0.19),
+                (Some(an::LA), 1., 0.33),
+                (Some(an::MITRAL), 1., 0.48),
+                (Some(an::LV), 1., 0.69),
+                (Some(an::AORTIC), 1., 0.19),
             ]
         } else if full {
             vec![
-                (self.anatomy.named("Common carotid artery"), -1., 0.2),
-                (an::RIGHT_LUNG, -1., 0.33),
-                (self.anatomy.named("Femoral artery"), -1., 0.65),
-                (an::LV, 1., 0.34),
-                (self.anatomy.named("Abdominal aorta"), 1., 0.48),
+                (
+                    self.anatomy
+                        .ipsilateral("Common carotid artery", an::RIGHT_LUNG),
+                    -1.,
+                    0.2,
+                ),
+                (Some(an::RIGHT_LUNG), -1., 0.33),
+                (
+                    self.anatomy.ipsilateral("Femoral artery", an::RIGHT_LUNG),
+                    -1.,
+                    0.65,
+                ),
+                (Some(an::LV), 1., 0.34),
+                (self.anatomy.unique("Abdominal aorta"), 1., 0.48),
             ]
         } else {
             vec![
-                (self.anatomy.named("Superior vena cava"), -1., 0.23),
-                (an::RIGHT_LUNG, -1., 0.42),
-                (an::RV, -1., 0.66),
-                (an::AORTA, 1., 0.21),
-                (self.anatomy.named("Left pulmonary artery"), 1., 0.4),
-                (an::LV, 1., 0.62),
+                (self.anatomy.unique("Superior vena cava"), -1., 0.23),
+                (Some(an::RIGHT_LUNG), -1., 0.42),
+                (Some(an::RV), -1., 0.66),
+                (Some(an::AORTA), 1., 0.21),
+                (self.anatomy.unique("Left pulmonary artery"), 1., 0.4),
+                (Some(an::LV), 1., 0.62),
             ]
         };
         for (id, s, h) in list {
+            let Some(id) = id else { continue };
             let part = &self.anatomy.parts[id];
             if !self.visible(part) {
                 continue;

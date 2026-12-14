@@ -146,12 +146,15 @@ impl Atlas {
         self.following = false;
         if mode == 2 && !self.anatomy.parts[self.selected].vessel() {
             self.selected = match self.selected {
-                an::RA | an::TRICUSPID => self.anatomy.named("Superior vena cava"),
-                an::RV | an::PULMONIC => self.anatomy.named("Pulmonary trunk"),
-                an::LA | an::MITRAL => self.anatomy.named("Left superior pulmonary vein"),
-                an::LEFT_LUNG | an::RIGHT_LUNG => self.anatomy.named("Alveolar capillaries"),
-                _ => an::AORTA,
-            };
+                an::RA | an::TRICUSPID => self.anatomy.unique("Superior vena cava"),
+                an::RV | an::PULMONIC => self.anatomy.unique("Pulmonary trunk"),
+                an::LA | an::MITRAL => self.anatomy.unique("Left superior pulmonary vein"),
+                an::LEFT_LUNG | an::RIGHT_LUNG => self
+                    .anatomy
+                    .ipsilateral("Alveolar capillaries", self.selected),
+                _ => None,
+            }
+            .unwrap_or(an::AORTA);
         }
         if mode == 2 && self.mode != 2 {
             self.camera.now = Pose::front(v(0., 0., 0.), 28.);
