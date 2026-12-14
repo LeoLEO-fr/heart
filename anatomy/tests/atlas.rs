@@ -127,3 +127,29 @@ fn names_and_sides_are_explicit() {
         assert!(a.parts[right].center.x < 0. && a.parts[left].center.x > 0.);
     }
 }
+
+#[test]
+fn cutaway_keeps_chambers_and_valves_across_shells() {
+    let atlas = Atlas::build();
+    let shell = Mesh::heart_shell(true);
+    let interior = Mesh::heart_interior(&atlas);
+    let full = Mesh::heart(&atlas, true);
+    let offset = shell.vertices.len();
+    assert_eq!(offset + interior.vertices.len(), full.vertices.len());
+    assert_eq!(&full.indices[..shell.indices.len()], shell.indices);
+    assert!(
+        full.indices[shell.indices.len()..]
+            .iter()
+            .copied()
+            .eq(interior.indices.iter().map(|&index| index + offset as u32))
+    );
+    for id in [RA, RV, LA, LV, TRICUSPID, MITRAL, PULMONIC, AORTIC] {
+        let material = if id < 4 { 2. } else { 4. };
+        assert!(
+            interior
+                .vertices
+                .iter()
+                .any(|v| v.meta[0] == id as f32 && v.position[3] == material)
+        );
+    }
+}

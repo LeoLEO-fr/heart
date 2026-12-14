@@ -173,6 +173,11 @@ impl Mesh {
         m
     }
     pub fn heart(a: &Atlas, section: bool) -> Self {
+        let mut m = Self::heart_shell(section);
+        m.add_chambers(a, section);
+        m
+    }
+    pub fn heart_shell(section: bool) -> Self {
         let mut m = Self::default();
         // Common epicardial envelope. The long axis tilts inferiorly
         // towards patient left and tapers into the ventricular apex.
@@ -192,6 +197,15 @@ impl Mesh {
                 );
             (pos, center, 0.7)
         });
+        m
+    }
+    pub fn heart_interior(a: &Atlas) -> Self {
+        let mut m = Self::default();
+        m.add_chambers(a, true);
+        m
+    }
+    fn add_chambers(&mut self, a: &Atlas, section: bool) {
+        let m = self;
         if section {
             // The plane through the septum sits behind the open cavities.
             m.surface([32, 24], (LV, 0, 3., 1.), |x, y| {
@@ -299,7 +313,6 @@ impl Mesh {
                 });
             }
         }
-        m
     }
     pub fn reference(a: &Atlas) -> Self {
         let mut m = Self::default();

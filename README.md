@@ -33,7 +33,7 @@ Click the sliders button immediately to the left of Pause, then choose **Setting
 
 ![Low, Medium and High from left to right](docs/Realism.jpg)
 
-On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it and is saved in `$XDG_CONFIG_HOME/pulse-atlas/realism` (normally `~/.config/pulse-atlas/realism`). Delete that file to restore automatic selection. All levels use the same circulation paths, heart section and microscopy.
+On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it and is saved in `$XDG_CONFIG_HOME/pulse-atlas/realism` (normally `~/.config/pulse-atlas/realism`). Delete that file to restore automatic selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
 
 ## Explore
 
@@ -66,7 +66,9 @@ Run `cargo run --release --locked -p simulation --example performance` to measur
 
 ## Grab3D heart
 
-On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section) keeps the separate interactive chamber and valve model.
+On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section) reuses the Grab3D exterior on Medium (56,000 triangles) and High (800,000 triangles). The front of the model is cut away to reveal the interactive chamber and valve model. Orbit around the heart to inspect the textured back. Low retains the original procedural cutaway.
+
+![High realism heart section with Grab3D exterior](docs/HeartSection.jpg)
 
 ## Blender
 
@@ -88,7 +90,7 @@ cargo test --locked capture -- --ignored --nocapture
 SMALL=1 PULSE_CPU=1 cargo test --locked capture -- --ignored
 ```
 
-The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider, pause, all three realism levels and the settings window, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same nine PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
+The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider, pause, all three realism levels and the settings window, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same eleven PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
 
 ## License
 

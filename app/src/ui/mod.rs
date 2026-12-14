@@ -307,7 +307,9 @@ impl eframe::App for Atlas {
 impl Atlas {
     pub fn check_mode(&self, idx: usize) {
         assert_eq!(self.settings, idx == 8);
-        if idx >= 5 {
+        if idx >= 9 {
+            assert_eq!(self.mode, 1);
+        } else if idx >= 5 {
             assert_eq!(self.camera.goal.distance, 29.);
             assert_eq!(self.mode, 0);
         } else if idx == 4 {

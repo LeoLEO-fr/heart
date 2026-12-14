@@ -31,6 +31,10 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
     var p=i.p.xyz;
     let a=i.anchor.xyz;
     if mat==12. {
+        // Fit the exterior around the teaching chambers in section mode only.
+        if frame.view.x==1. {
+            p=a+(p-a)*vec3f(1.22,1.04,1.32)+vec3f(0.,.56,0.);
+        }
         let vent=1.-smoothstep(-1.8,1.3,p.y);
         let weight=1.-smoothstep(0.,3.8,p.y);
         let shortening=weight*mix(frame.beat.x,frame.beat.y,vent);
@@ -108,6 +112,15 @@ fn blood(o:f32)->vec3f{
     let du=dpdx(uv);
     let dv=dpdy(uv);
     if mat==12. {
+        // The anterior opening is fixed in anatomical space as the camera orbits.
+        // Keep the posterior wall, apex, and great vessel roots.
+        if frame.view.x==1. {
+            let atria=length((p.xy-vec2f(0.,1.35))/vec2f(4.95,2.48));
+            let ventricles=length((p.xy-vec2f(1.1-.36*(p.y+2.5),-2.5))/vec2f(4.72,3.5));
+            let opening=min(atria,ventricles);
+            let cut=.35-.20*p.x+3.8*smoothstep(.88,1.18,opening);
+            if p.z>cut {discard;}
+        }
         let normal_tex=textureSampleLevel(heart_normal,heart_sampler,uv,0.).xyz*2.-1.;
         let s=cross(dy,n);
         let t=cross(n,dx);
@@ -129,6 +142,12 @@ fn blood(o:f32)->vec3f{
         base=textureSampleLevel(heart_color,heart_sampler,uv,0.).rgb;
         let roughness=textureSampleLevel(heart_surface,heart_sampler,uv,0.).g;
         gloss=.32*(1.-roughness*.72);
+        if frame.view.x==1. && !front {
+            // The GLB only supplies outer skin. Treat its exposed reverse as muscle.
+            let fibers=.035*sin(68.*p.y+12.*p.x+1.8*sin(p.x*4.));
+            base=vec3f(.55,.135,.12)+fibers+.06*(grain-.5);
+            gloss=.18;
+        }
     }else if mat==0. || mat>=13. {
         if !front{discard;}
         if frame.view.x==1. && p.y<1.1 && abs(p.x)<5.4 && p.z>0.  {discard;}

@@ -71,6 +71,8 @@ fn capture() {
         "medium",
         "low",
         "settings",
+        "section-low",
+        "section-medium",
     ]
     .into_iter()
     .enumerate()
@@ -78,7 +80,7 @@ fn capture() {
         use crate::realism::Realism;
         app.realism = match index {
             0..=5 => Realism::High,
-            6 => Realism::Medium,
+            6 | 10 => Realism::Medium,
             _ => Realism::Low,
         };
         let mut frame = egui::FullOutput::default();
@@ -90,11 +92,22 @@ fn capture() {
                 )),
                 ..Default::default()
             };
-            if (matches!(index, 0..=5 | 8) && matches!(n, 1 | 2))
+            if index == 9 && n == 0 {
+                input.events.push(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Default::default(),
+                });
+            }
+            if (matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
                 || (matches!(index, 3 | 5) && (n == 5 || n == 6))
                 || (index == 4 && matches!(n, 5..=12))
             {
-                let pos = if index == 8 {
+                let pos = if index == 9 {
+                    egui::pos2((w as f32 * 0.27).max(213.) + 175., 30.)
+                } else if index == 8 {
                     egui::pos2(w as f32 - 240., 32.)
                 } else if index == 4 && n > 3 {
                     let side = (w as f32 * 0.234).clamp(288., 354.);

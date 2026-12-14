@@ -182,6 +182,7 @@ pub struct Gpu {
     ghost: RenderPipeline,
     particles: RenderPipeline,
     section: Geometry,
+    schematic_shell: Geometry,
     reference: Geometry,
     micro: Geometry,
     cells: [Geometry; 2],
@@ -308,7 +309,8 @@ impl Gpu {
             ghost: make("organ", false),
             particles: make("cell", true),
             bindings,
-            section: geo(Mesh::heart(&a, true)),
+            section: geo(Mesh::heart_interior(&a)),
+            schematic_shell: geo(Mesh::heart_shell(true)),
             reference: geo(Mesh::reference(&a)),
             atlas: a,
             micro: geo(Mesh::micro()),
@@ -448,6 +450,11 @@ impl CallbackTrait for Draw {
         if micro {
             g.micro.draw(pass, 1)
         } else if mode == 1 {
+            if model.level == Realism::Low {
+                g.schematic_shell.draw(pass, 1);
+            } else {
+                model.heart.draw(pass, 1);
+            }
             g.section.draw(pass, 1)
         } else if !self.heart_detail {
             model
