@@ -51,6 +51,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Collect license notices
+        if: runner.os != 'Windows'
         run: |
           mkdir dist
           python="$(command -v python3 || command -v python)"
@@ -75,8 +76,8 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           cargo build --release --locked --target "$TARGET" -p pulse-atlas
-          cp "target/$TARGET/release/pulse-atlas.exe" pulse-atlas.exe
-          tar -czf "dist/pulse-atlas-$PLATFORM.tar.gz" pulse-atlas.exe LICENSE THIRD-PARTY.txt
+          mkdir -p dist
+          cp "target/$TARGET/release/pulse-atlas.exe" "dist/Pulse-Atlas-$PLATFORM.exe"
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.platform }}
@@ -102,7 +103,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="build-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
-          sha256sum pulse-atlas-{linux-x86_64,linux-arm64,windows-x86_64,windows-arm64}.tar.gz Pulse-Atlas-macos-arm64.dmg > SHA256SUMS
+          sha256sum Pulse-Atlas-windows-{x86_64,arm64}.exe pulse-atlas-linux-{x86_64,arm64}.tar.gz Pulse-Atlas-macos-arm64.dmg > SHA256SUMS
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" --clobber ./*
           else
@@ -112,5 +113,5 @@ jobs:
             fi
             gh release create "$tag" --target "$GITHUB_SHA" --latest="$latest" \
               --title "Pulse Atlas · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:8}" \
-              --notes "Built from $GITHUB_SHA. Linux: extract the archive and run ./pulse-atlas. Windows: extract the archive and run pulse-atlas.exe. Apple Silicon: open the DMG and drag Pulse Atlas to Applications. The app is signed ad hoc and is not notarized." ./*
+              --notes "Built from $GITHUB_SHA. Linux: extract the archive and run ./pulse-atlas. Windows: download Pulse-Atlas-windows-x86_64.exe (or Pulse-Atlas-windows-arm64.exe for ARM64 machines) and run it. Apple Silicon: open the DMG and drag Pulse Atlas to Applications. The app is signed ad hoc and is not notarized." ./*
           fi
