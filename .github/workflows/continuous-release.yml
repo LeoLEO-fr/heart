@@ -59,7 +59,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           bash packaging/macos/package.sh THIRD-PARTY.txt
-          lipo -verify_arch arm64 "target/$TARGET/release/pulse-atlas"
+          lipo "target/$TARGET/release/pulse-atlas" -verify_arch arm64
           mv Pulse-Atlas-v*-macos-arm64.dmg dist/Pulse-Atlas-macos-arm64.dmg
       - uses: actions/upload-artifact@v6
         with:
