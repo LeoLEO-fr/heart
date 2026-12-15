@@ -10,6 +10,32 @@ permissions:
   contents: read
 
 jobs:
+  # Create the tag while this commit is still at the branch tip. A later
+  # workflow edit can prevent GITHUB_TOKEN from tagging an older commit.
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      name: ${{ steps.tag.outputs.name }}
+    steps:
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="build-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            ref="repos/$GH_REPO/git/ref/tags/$tag"
+            if ! gh api "$ref" --silent 2>/dev/null; then
+              gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            fi
+            test "$(gh api "$ref" --jq .object.sha)" = "$GITHUB_SHA"
+          fi
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
   android:
     uses: ./.github/workflows/android.yml
   ios:
@@ -97,7 +123,7 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [build, android, ios]
+    needs: [tag, build, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -111,6 +137,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          tag: ${{ needs.tag.outputs.name }}
         run: |
           set -euo pipefail
           mv app-debug.apk Pulse-Atlas-android-debug.apk
@@ -122,10 +149,8 @@ jobs:
             pulse-atlas-linux-{x86_64,arm64}.tar.gz
             Pulse-Atlas-macos-arm64.dmg
           )
-          tag="build-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
           title="Pulse Atlas · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:8}"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            tag="$GITHUB_REF_NAME"
             title="Pulse Atlas · $tag"
             packages+=("pulse-atlas-$tag-macos-x86_64.tar.gz")
           fi
@@ -153,5 +178,5 @@ jobs:
 
           SHA256SUMS covers all application packages. Both simulator screenshots are attached.
           EOF
-          gh release create "$tag" --target "$GITHUB_SHA" --latest="$latest" \
+          gh release create "$tag" --verify-tag --latest="$latest" \
             --title "$title" --notes-file notes.md "${assets[@]}"

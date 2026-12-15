@@ -1,0 +1,63 @@
+name: Attach missing mobile packages to a desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing desktop build tag
+        required: true
+      ios:
+        description: Original iOS workflow run ID
+        required: true
+      android:
+        description: Original Android workflow run ID
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      IOS_RUN: ${{ inputs.ios }}
+      ANDROID_RUN: ${{ inputs.android }}
+    steps:
+      - name: Require matching main push builds and successful launch checks
+        run: |
+          set -euo pipefail
+          [[ $TAG =~ ^build-[0-9]+-[a-f0-9]{8}$ && $IOS_RUN =~ ^[0-9]+$ && $ANDROID_RUN =~ ^[0-9]+$ ]]
+          gh release view "$TAG" --json url
+          sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+          for platform in ios android; do
+            run=$IOS_RUN
+            if [[ "$platform" == android ]]; then run=$ANDROID_RUN; fi
+            gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" --arg platform "$platform" '
+              .head_sha == $sha and .head_branch == "main" and .event == "push" and
+              .path == (".github/workflows/" + $platform + ".yml")'
+          done
+          gh api "repos/$GH_REPO/actions/runs/$IOS_RUN/attempts/1/jobs" | jq -e '
+            [.jobs[] | select(.conclusion == "success") | .name] |
+            (index("launch (iPhone)") != null and index("launch (iPad)") != null)'
+      - name: Retrieve packages from the original runs
+        run: |
+          set -euo pipefail
+          gh run download "$ANDROID_RUN" -n app-debug
+          mv app-debug.apk Pulse-Atlas-android-debug.apk
+          for name in mobile-device mobile-simulator preview-iPhone preview-iPad; do
+            gh run download "$IOS_RUN" -n "$name"
+          done
+      - name: Add mobile assets and extend the checksum file
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" -p SHA256SUMS
+          mobile=(Pulse-Atlas-android-debug.apk Pulse-Atlas-iOS-arm64-unsigned.ipa Pulse-Atlas-iOS-Simulator-arm64.zip)
+          for file in "${mobile[@]}" iPhone.png iPad.png; do test -s "$file"; done
+          sha256sum "${mobile[@]}" >> SHA256SUMS
+          sort -u -o SHA256SUMS SHA256SUMS
+          gh release upload "$TAG" --clobber "${mobile[@]}" iPhone.png iPad.png SHA256SUMS
