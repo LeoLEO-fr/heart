@@ -1,5 +1,8 @@
-use std::{env, fs, io, path::PathBuf};
+use std::io;
+#[cfg(not(target_os = "android"))]
+use std::{env, fs, path::PathBuf};
 
+#[cfg(not(target_os = "android"))]
 fn directory() -> io::Result<PathBuf> {
     if cfg!(test) {
         return Ok(env::temp_dir().join(format!("pulse-atlas-test-{}", std::process::id())));
@@ -20,13 +23,32 @@ fn directory() -> io::Result<PathBuf> {
 }
 
 pub fn load(key: &str) -> String {
-    directory()
-        .and_then(|dir| fs::read_to_string(dir.join(key)))
-        .unwrap_or_default()
+    #[cfg(not(target_os = "android"))]
+    {
+        directory()
+            .and_then(|dir| fs::read_to_string(dir.join(key)))
+            .unwrap_or_default()
+    }
+    // Android has no HOME/APPDATA/XDG_CONFIG_HOME; persistence is a silent
+    // no-op for the debug APK (app-data-dir JNI is a follow-up phase).
+    #[cfg(target_os = "android")]
+    {
+        let _ = key;
+        String::new()
+    }
 }
 
 pub fn save(key: &str, value: &str) -> io::Result<()> {
-    let dir = directory()?;
-    fs::create_dir_all(&dir)?;
-    fs::write(dir.join(key), value)
+    #[cfg(not(target_os = "android"))]
+    {
+        let dir = directory()?;
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(key), value)
+    }
+    // Silent no-op on Android (see load()); the UI still reports success.
+    #[cfg(target_os = "android")]
+    {
+        let _ = (key, value);
+        Ok(())
+    }
 }
