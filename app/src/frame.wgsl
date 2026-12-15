@@ -5,6 +5,7 @@ struct Frame {
     view:vec4f, // mode, selected id, highlighted circuit, isolate
     flow:vec4f, // time, pulse, ejection, filling
     options:vec4f, // diameter, Grab3D cutaway, local oxygen, exchange direction
+    palette:vec4f, // theme mix: 0 dark, 1 light
     landmarks:array<vec4f,8>,
 }
 @group(0) @binding(0) var<uniform> frame:Frame;

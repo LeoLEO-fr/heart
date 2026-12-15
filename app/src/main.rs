@@ -2,6 +2,7 @@ mod exterior;
 mod locale;
 mod preferences;
 mod realism;
+mod theme;
 use locale::tr;
 mod camera;
 #[cfg(test)]

@@ -8,6 +8,10 @@ fn capture() {
     if std::env::var_os("PULSE_TEST_GREEK").is_some() {
         crate::locale::select(crate::locale::Language::Greek).unwrap();
     }
+    let light = std::env::var_os("PULSE_THEME").is_some_and(|v| v == "light");
+    if light {
+        crate::theme::select(crate::theme::Theme::Light).unwrap();
+    }
     let instance = Instance::new(&InstanceDescriptor {
         backends: Backends::VULKAN,
         ..Default::default()
@@ -214,7 +218,11 @@ fn capture() {
         {
             let pixels = buf.slice(..).get_mapped_range();
             assert!(pixels.as_chunks::<4>().0.iter().any(|p| p[0] > 180));
-            let out = std::fs::File::create(format!("../target/{name}.png")).unwrap();
+            let out = std::fs::File::create(format!(
+                "../target/{name}{}.png",
+                if light { "-light" } else { "" }
+            ))
+            .unwrap();
             let mut png = png::Encoder::new(out, w, h);
             png.set_color(png::ColorType::Rgba);
             png.write_header()

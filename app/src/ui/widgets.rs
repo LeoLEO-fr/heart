@@ -7,33 +7,36 @@ pub fn txt(ui: &Ui, p: Pos2, align: Align2, s: impl ToString, size: f32, c: Colo
     ui.painter()
         .text(p, align, s, FontId::proportional(size), c);
 }
+/// Numeric readouts use the monospace face so data reads like an instrument.
+pub fn mono(ui: &Ui, p: Pos2, align: Align2, s: impl ToString, size: f32, c: Color32) -> Rect {
+    ui.painter().text(p, align, s, FontId::monospace(size), c)
+}
 pub fn left(ui: &Ui, p: Pos2, s: impl ToString, size: f32, c: Color32) {
     txt(ui, p, Align2::LEFT_CENTER, s, size, c)
-}
-pub fn right(ui: &Ui, p: Pos2, s: impl ToString, size: f32, c: Color32) {
-    txt(ui, p, Align2::RIGHT_CENTER, s, size, c)
 }
 pub fn box_at(p: Pos2, w: f32, h: f32) -> Rect {
     Rect::from_min_size(p, vec2(w, h))
 }
 pub fn tile(ui: &Ui, r: Rect, c: Color32) {
-    ui.painter().rect_filled(r, 7, c);
+    ui.painter().rect_filled(r, palette().radius as f32, c);
 }
 pub fn hit(ui: &Ui, r: Rect, id: impl std::hash::Hash) -> Response {
     ui.interact(r, ui.id().with(id), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
 }
+/// Teal marks active state only; hover lifts text weight, not fill.
 pub fn button(ui: &Ui, r: Rect, s: &str, active: bool) -> bool {
+    let p = palette();
     let res = hit(ui, r, (s, r.min.x as i32, r.min.y as i32));
     tile(
         ui,
         r,
         if active {
-            ACTIVE
+            p.active
         } else if res.hovered() {
-            EDGE
+            p.edge
         } else {
-            TILE
+            p.surface
         },
     );
     txt(
@@ -41,13 +44,13 @@ pub fn button(ui: &Ui, r: Rect, s: &str, active: bool) -> bool {
         r.center(),
         Align2::CENTER_CENTER,
         s,
-        13.,
+        BODY,
         if active {
-            TEAL
+            p.accent_text
         } else if res.hovered() {
-            WHITE
+            p.text
         } else {
-            SUB
+            p.muted
         },
     );
     res.clicked()
@@ -171,6 +174,7 @@ pub fn icon(ui: &Ui, c: Pos2, name: &str, color: Color32) {
     }
 }
 pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: f32, unit: &str) {
+    let p = palette();
     let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), 45.), Sense::click_and_drag());
     let res = res.on_hover_cursor(CursorIcon::ResizeHorizontal);
     let bar = r.shrink2(vec2(5., 0.));
@@ -187,7 +191,7 @@ pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: 
             *value = next;
         }
     }
-    left(ui, r.left_top() + vec2(0., 10.), label, 13.5, WHITE);
+    left(ui, r.left_top() + vec2(0., 10.), label, BODY, p.text);
     let decimals = if step >= 1. {
         0
     } else if step >= 0.1 {
@@ -195,20 +199,21 @@ pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: 
     } else {
         2
     };
-    right(
+    mono(
         ui,
         r.right_top() + vec2(0., 10.),
+        Align2::RIGHT_CENTER,
         number(format!("{:.*} {}", decimals, *value, unit)),
-        13.5,
-        TEAL,
+        BODY,
+        p.accent_text,
     );
     let t = ((*value - range[0]) / (range[1] - range[0])).clamp(0., 1.);
     let start = bar.left_top() + vec2(0., 32.);
     let end = start + vec2(bar.width(), 0.);
     let knob = start.lerp(end, t);
-    ui.painter().line_segment([start, end], (3., EDGE));
-    ui.painter().line_segment([start, knob], (3., TEAL));
+    ui.painter().line_segment([start, end], (3., p.edge));
+    ui.painter().line_segment([start, knob], (3., p.accent));
     ui.painter()
-        .circle_filled(knob, if res.hovered() { 7. } else { 5.5 }, TEAL);
-    ui.painter().circle_filled(knob, 2.4, BG);
+        .circle_filled(knob, if res.hovered() { 7. } else { 5.5 }, p.accent);
+    ui.painter().circle_filled(knob, 2.4, p.bg);
 }

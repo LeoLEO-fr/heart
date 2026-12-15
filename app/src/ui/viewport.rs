@@ -128,6 +128,7 @@ impl Atlas {
                 part.oxygen,
                 part.oxygen_at(1.) - part.oxygen,
             ],
+            palette: [palette().sky, 0., 0., 0.],
         };
         if (self.software && self.realism != Realism::High) || pose.distance > 120. {
             self.detail = false
@@ -147,6 +148,7 @@ impl Atlas {
                 show_cells: self.cells,
             },
         ));
+        let pal = palette();
         ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
             ui.set_clip_rect(r);
             if self.mode != 2
@@ -222,19 +224,20 @@ impl Atlas {
                     ui,
                     r.min + vec2(23., 30.),
                     tr(&self.anatomy.parts[self.selected].name),
-                    19.,
-                    WHITE,
+                    TITLE,
+                    pal.text,
                 );
                 left(
                     ui,
                     r.min + vec2(23., 55.),
                     tr("Longitudinal cutaway   /   Relative cell scale"),
-                    13.,
-                    SUB,
+                    BODY,
+                    pal.muted,
                 );
-                right(
+                mono(
                     ui,
                     r.right_top() + vec2(-25., 31.),
+                    Align2::RIGHT_CENTER,
                     format!(
                         "{}   {}× {}",
                         tr("Flow"),
@@ -246,20 +249,20 @@ impl Atlas {
                         )),
                         tr("aortic reference")
                     ),
-                    15.,
-                    TEAL,
+                    SECTION,
+                    pal.accent_text,
                 );
             }
             if self.following
                 && let Some(pt) = screen(pose.vp(r), r, self.guide.center())
             {
-                ui.painter().circle_stroke(pt, 10., (1.6, TEAL));
+                ui.painter().circle_stroke(pt, 10., (1.6, pal.accent));
                 left(
                     ui,
                     pt + vec2(17., 0.),
                     tr(&self.anatomy.parts[self.selected].name),
-                    14.,
-                    WHITE,
+                    BODY,
+                    pal.text,
                 );
             }
             for (i, (name, tip)) in [
@@ -280,12 +283,16 @@ impl Atlas {
                     35.,
                 );
                 let res = hit(ui, rect, name).on_hover_text(tip);
-                tile(ui, rect, if res.hovered() { EDGE } else { TILE });
+                tile(ui, rect, if res.hovered() { pal.edge } else { pal.surface });
                 icon(
                     ui,
                     rect.center(),
                     name,
-                    if i == 3 && self.labels { TEAL } else { WHITE },
+                    if i == 3 && self.labels {
+                        pal.accent
+                    } else {
+                        pal.text
+                    },
                 );
                 if res.clicked() {
                     match i {
@@ -328,8 +335,8 @@ impl Atlas {
                     ui,
                     r.left_bottom() + vec2(x, -34.),
                     tr("Red blood cells    /    Vessel wall"),
-                    14.,
-                    SUB,
+                    BODY,
+                    pal.muted,
                 );
                 if let (Some(a), Some(b)) = (
                     screen(pose.vp(r), r, v(-2., 0., 0.)),
@@ -338,36 +345,38 @@ impl Atlas {
                     let dir = (b - a).normalized();
                     if (b - a).length() > 1. {
                         let c = r.center_top() + vec2(0., 54.);
-                        ui.painter().arrow(c - dir * 38., dir * 76., (1.7, TEAL));
+                        ui.painter()
+                            .arrow(c - dir * 38., dir * 76., (1.7, pal.accent));
                     }
                 }
             }
             for (s, c, dx) in [
-                (tr("Oxygen-rich"), RED, 294.),
-                (tr("Oxygen-poor"), BLUE, 150.),
+                (tr("Oxygen-rich"), pal.coral, 294.),
+                (tr("Oxygen-poor"), pal.blue, 150.),
             ] {
                 let p = r.right_bottom() - vec2(dx, 34.);
                 ui.painter().circle_filled(p, 4., c);
-                left(ui, p + vec2(11., 0.), s, 13., WHITE);
+                left(ui, p + vec2(11., 0.), s, BODY, pal.text);
             }
             if r.width() > 940. && self.mode == 0 {
                 tile(
                     ui,
                     Rect::from_center_size(r.center_bottom() - vec2(0., 34.), vec2(322., 28.)),
-                    Color32::from_rgba_unmultiplied(10, 18, 31, 208),
+                    pal.hint,
                 );
                 txt(
                     ui,
                     r.center_bottom() - vec2(0., 34.),
                     Align2::CENTER_CENTER,
                     tr("Drag to orbit   ·   Right-drag to pan   ·   Scroll to zoom"),
-                    12.,
-                    SUB,
+                    CAPTION,
+                    pal.muted,
                 );
             }
         });
     }
     fn annotations(&mut self, ui: &Ui, r: Rect) {
+        let pal = palette();
         let pose = self.camera.now;
         let vp = pose.vp(r);
         let full = pose.distance > 155.;
@@ -438,8 +447,8 @@ impl Atlas {
             };
             let layout = ui.painter().layout_no_wrap(
                 tr(&part.name).to_owned(),
-                FontId::proportional(if r.width() < 830. { 12.5 } else { 14. }),
-                WHITE,
+                FontId::proportional(if r.width() < 830. { BODY } else { SECTION }),
+                pal.text,
             );
             let rect = Rect::from_center_size(
                 pos2(x - s * (layout.size().x * 0.5 + 11.), y),
@@ -456,32 +465,21 @@ impl Atlas {
             let elbow = pos2(point.x + (start.x - point.x) * 0.43, y);
             let res = hit(ui, rect, id);
             let active = id == self.selected || res.hovered();
-            let c = if active {
-                TEAL
-            } else {
-                Color32::from_rgb(125, 155, 178)
-            };
+            let c = if active { pal.accent } else { pal.label };
             ui.painter()
                 .add(Shape::line(vec![start, elbow, point], (1., c)));
             ui.painter().circle_filled(point, 3., c);
             ui.painter()
                 .circle_stroke(point, 6., (1., c.gamma_multiply(0.7)));
-            tile(
-                ui,
-                rect,
-                if active {
-                    ACTIVE
-                } else {
-                    Color32::from_rgba_unmultiplied(15, 26, 41, 240)
-                },
-            );
+            tile(ui, rect, if active { pal.active } else { pal.chip });
             ui.painter().rect_stroke(
                 rect,
-                7,
-                (1., if active { TEAL } else { EDGE }),
+                pal.radius as f32,
+                (1., if active { pal.accent } else { pal.edge }),
                 StrokeKind::Inside,
             );
-            ui.painter().galley(rect.min + vec2(11., 6.), layout, WHITE);
+            ui.painter()
+                .galley(rect.min + vec2(11., 6.), layout, pal.text);
             if res.clicked() {
                 self.selected = id
             }

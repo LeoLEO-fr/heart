@@ -2,6 +2,9 @@ pub(super) fn translate(key: &str) -> &str {
     match key {
         "Settings" => "Ρυθμίσεις",
         "Language" => "Γλώσσα",
+        "Theme" => "Θέμα",
+        "Dark" => "Σκοτεινή",
+        "Light" => "Φωτεινή",
         "Graphics quality" => "Ποιότητα γραφικών",
         "Low" => "Χαμηλή",
         "Medium" => "Μεσαία",

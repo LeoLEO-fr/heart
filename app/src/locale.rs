@@ -76,6 +76,9 @@ fn russian(key: &str) -> &str {
     match key {
         "Settings" => "Настройки",
         "Language" => "Язык",
+        "Theme" => "Тема",
+        "Dark" => "Тёмная",
+        "Light" => "Светлая",
         "Graphics quality" => "Качество графики",
         "Low" => "Низкий",
         "Medium" => "Средний",

@@ -17,6 +17,7 @@ pub struct Frame {
     pub view: [f32; 4],
     pub flow: [f32; 4],
     pub options: [f32; 4],
+    pub palette: [f32; 4],
     pub landmarks: [[f32; 4]; 8],
 }
 fn buffer<T: Pod>(d: &Device, data: &[T], usage: BufferUsages) -> Buffer {

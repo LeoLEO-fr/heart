@@ -1,4 +1,5 @@
 use crate::locale::{number, tr};
+use crate::theme::{self, Palette};
 use crate::{
     camera::{Camera, Pose, screen},
     realism::Realism,
@@ -15,16 +16,59 @@ mod viewport;
 mod widgets;
 use widgets::*;
 
-const BG: Color32 = Color32::from_rgb(12, 19, 30);
-const TILE: Color32 = Color32::from_rgb(20, 31, 46);
-const EDGE: Color32 = Color32::from_rgb(36, 51, 69);
-const WHITE: Color32 = Color32::from_rgb(231, 239, 250);
-const SUB: Color32 = Color32::from_rgb(147, 167, 191);
-const TEAL: Color32 = Color32::from_rgb(59, 223, 199);
-const RED: Color32 = Color32::from_rgb(255, 87, 105);
-const BLUE: Color32 = Color32::from_rgb(78, 154, 255);
-const ACTIVE: Color32 = Color32::from_rgb(19, 57, 61);
+// Restrained type scale from DESIGN.md §2: four steps plus one display size.
+const TITLE: f32 = 20.;
+const SECTION: f32 = 16.;
+const BODY: f32 = 13.5;
+const CAPTION: f32 = 11.5;
+const DISPLAY: f32 = 30.;
 const MODES: [&str; 3] = ["Anatomy", "Heart section", "Microscopy"];
+
+pub(crate) fn palette() -> Palette {
+    theme::palette()
+}
+
+fn apply_style(ctx: &Context) {
+    let p = palette();
+    let radius = CornerRadius::same(p.radius);
+    let mut style = Style {
+        visuals: if p.sky > 0.5 {
+            Visuals::light()
+        } else {
+            Visuals::dark()
+        },
+        ..Default::default()
+    };
+    style.visuals.panel_fill = p.bg;
+    style.visuals.window_fill = p.surface;
+    style.visuals.window_stroke = Stroke::new(1_f32, p.edge);
+    style.visuals.override_text_color = Some(p.text);
+    style.visuals.selection.bg_fill = p.active;
+    style.visuals.hyperlink_color = p.accent_text;
+    style.visuals.widgets.hovered.bg_fill = p.edge;
+    style.visuals.widgets.inactive.bg_fill = p.surface;
+    style.visuals.widgets.inactive.weak_bg_fill = p.surface;
+    style.visuals.widgets.hovered.weak_bg_fill = p.edge;
+    style.visuals.extreme_bg_color = p.surface;
+    style.visuals.window_corner_radius = radius;
+    style.visuals.menu_corner_radius = radius;
+    for widget in [
+        &mut style.visuals.widgets.inactive,
+        &mut style.visuals.widgets.hovered,
+        &mut style.visuals.widgets.active,
+    ] {
+        widget.corner_radius = radius;
+    }
+    style.spacing.item_spacing = vec2(12., 10.);
+    ctx.set_style(style);
+    let mut fonts = FontDefinitions::default();
+    fonts
+        .families
+        .get_mut(&FontFamily::Proportional)
+        .unwrap()
+        .insert(1, "Hack".to_owned());
+    ctx.set_fonts(fonts);
+}
 
 pub struct Atlas {
     anatomy: Arc<an::Atlas>,
@@ -94,27 +138,7 @@ impl Atlas {
         info!(compute, %tracer_backend, "particle tracer backend");
         let realism = Realism::load(software);
         debug!(realism = %realism.name(), "graphics quality");
-        let mut style = Style {
-            visuals: Visuals::dark(),
-            ..Default::default()
-        };
-        style.visuals.panel_fill = BG;
-        style.visuals.override_text_color = Some(WHITE);
-        style.visuals.selection.bg_fill = ACTIVE;
-        style.visuals.widgets.hovered.bg_fill = EDGE;
-        style.visuals.widgets.inactive.bg_fill = TILE;
-        style.visuals.widgets.inactive.weak_bg_fill = TILE;
-        style.visuals.widgets.hovered.weak_bg_fill = EDGE;
-        style.visuals.extreme_bg_color = TILE;
-        style.spacing.item_spacing = vec2(8., 6.);
-        ctx.set_style(style);
-        let mut fonts = FontDefinitions::default();
-        fonts
-            .families
-            .get_mut(&FontFamily::Proportional)
-            .unwrap()
-            .insert(1, "Hack".to_owned());
-        ctx.set_fonts(fonts);
+        apply_style(ctx);
         let guide = blood.seeds[0];
         (
             Self {
@@ -280,6 +304,26 @@ impl Atlas {
                         }
                     });
                     ui.separator();
+                    ui.label(tr("Theme"));
+                    ui.horizontal(|ui| {
+                        let mut current = crate::theme::current();
+                        for (value, label) in [
+                            (crate::theme::Theme::Dark, tr("Dark")),
+                            (crate::theme::Theme::Light, tr("Light")),
+                        ] {
+                            if ui.selectable_value(&mut current, value, label).clicked() {
+                                let saved = crate::theme::select(value);
+                                self.save_failed = saved.is_err();
+                                debug!(?value, "theme changed");
+                                if let Err(error) = saved {
+                                    warn!(%error, "theme choice not persisted");
+                                }
+                                apply_style(ctx);
+                                ctx.request_repaint();
+                            }
+                        }
+                    });
+                    ui.separator();
                     ui.label(tr("Graphics quality"));
                     ui.horizontal(|ui| {
                         for level in Realism::ALL {
@@ -302,7 +346,10 @@ impl Atlas {
                         Realism::High => "Full Grab3D heart and detailed vessels",
                     }));
                     if self.save_failed {
-                        ui.colored_label(RED, tr("Setting applies to this session only"));
+                        ui.colored_label(
+                            palette().coral,
+                            tr("Setting applies to this session only"),
+                        );
                     }
                 });
             self.settings = open;
@@ -328,9 +375,16 @@ impl Atlas {
                     (all.height() * 0.183).clamp(126., 190.)
                 };
             let view = Rect::from_min_max(pos2(all.left(), top), pos2(right, bottom));
+            let pal = palette();
             if !self.presentation {
-                self.nav(ui, Rect::from_min_max(all.min, pos2(all.right(), top)));
+                // Soft blue-gray chrome panels lift off the deep canvas, so
+                // controls read as distinct surfaces instead of floating on
+                // one flat field (DESIGN.md §2).
+                let nav = Rect::from_min_max(all.min, pos2(all.right(), top));
+                ui.painter().rect_filled(nav, 0., pal.panel);
+                self.nav(ui, nav);
                 let side = Rect::from_min_max(pos2(right, top), all.max);
+                ui.painter().rect_filled(side, 0., pal.panel);
                 ui.scope_builder(
                     UiBuilder::new().max_rect(side.shrink2(vec2(0., 1.))),
                     |ui| {
@@ -339,22 +393,21 @@ impl Atlas {
                             .show(ui, |ui| self.sidebar(ui, side.width()));
                     },
                 );
-                line(ui, side.left_top(), side.left_bottom(), EDGE);
+                line(ui, side.left_top(), side.left_bottom(), pal.edge);
             }
             let flow = self.sim.tick(dt);
             self.guide.advance(&self.blood.segments, flow);
             self.viewport(ui, view, dt, flow);
             if !self.presentation {
-                self.monitor(
-                    ui,
-                    Rect::from_min_max(view.left_bottom(), pos2(right, all.bottom())),
-                )
+                let mon = Rect::from_min_max(view.left_bottom(), pos2(right, all.bottom()));
+                ui.painter().rect_filled(mon, 0., pal.panel);
+                self.monitor(ui, mon);
             }
         });
     }
 }
 fn egui_frame() -> eframe::egui::Frame {
-    eframe::egui::Frame::NONE.fill(BG)
+    eframe::egui::Frame::NONE.fill(palette().bg)
 }
 impl eframe::App for Atlas {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
