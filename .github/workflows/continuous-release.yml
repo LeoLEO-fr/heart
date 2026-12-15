@@ -29,11 +29,14 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
           else
-            ref="repos/$GH_REPO/git/ref/tags/$tag"
-            if ! gh api "$ref" --silent 2>/dev/null; then
-              gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            # Use the create response directly. A GET immediately after a
+            # successful POST can still return a cached 404.
+            if ! tagged_sha=$(gh api "repos/$GH_REPO/git/refs" \
+                -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq .object.sha); then
+              # On a rerun, only reuse a tag already pointing at this commit.
+              tagged_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)
             fi
-            test "$(gh api "$ref" --jq .object.sha)" = "$GITHUB_SHA"
+            test "$tagged_sha" = "$GITHUB_SHA"
           fi
           echo "name=$tag" >> "$GITHUB_OUTPUT"
   android:
