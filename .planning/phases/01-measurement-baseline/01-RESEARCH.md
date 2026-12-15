@@ -192,7 +192,9 @@ Source: github.com/criterion-rs/criterion.rs README (fetched this session). [VER
 **Why per-process:** `VmHWM` is the cumulative high-water mark since process start. `cargo bench` runs **each bench target binary as its own process** [ASSUMED — standard cargo behavior, high confidence], so per-bench-target isolation gives a clean per-workload RSS. Do NOT expect per-bench-function isolation inside one binary.
 **Pitfalls:** format is `VmHWM:\t   12345 kB` (tab-separated, variable whitespace) — trim and split, ignore unparsable lines rather than panicking; Linux-only (Android port exists but benches are host-side; print `N/A` gracefully on non-Linux rather than failing); the value includes Criterion's own runtime allocations — with minimal features disabled, that noise is small and constant across before/after runs, so comparisons remain valid.
 
-### Pattern 3: Counting allocator gated to workload windows
+### Pattern 3: Counting allocator gated to workload windows — SUPERSEDED by D-08
+
+> **SUPERSEDED by locked D-08:** the safe-Rust rule binds bench binaries too, and `GlobalAlloc`'s trait requires `unsafe impl`, so this pattern is rejected. Use the safe `/proc/self/statm` sampling fallback instead (Pattern 2 + per-task bench helpers). Kept here only as the rejected-alternative record for the DEP/SAFETY audit trail.
 
 **What:** a `#[global_allocator]` wrapper around `System` with two `AtomicUsize` counters (bytes, count), enabled only around the timed workload via a second atomic flag.
 **Why gated:** uncounted Criterion internals would otherwise dominate the numbers; gating keeps counts attributable to the workload.
@@ -313,7 +315,7 @@ fn peak_rss_kib() -> Option<u64> {
 }
 ```
 
-### Counting allocator gated to workload windows (bench binary only)
+### Counting allocator gated to workload windows (bench binary only) — SUPERSEDED by D-08 (safe-Rust rule binds bench binaries; statm sampling instead)
 
 ```rust
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -358,7 +360,9 @@ cargo bench --workspace --locked -- --sample-count 10   # quick verification mod
 | A6 | Stock release profile leaves debug symbols/strip state unknown (binary is 75.9 MiB incl. assets) | Build-time methodology | Low — measure `file`/`strip` state at baseline time rather than assuming |
 | A7 | Mission "safe Rust only" interpretation for a bench-binary `unsafe impl GlobalAlloc` | Code Examples / Open Questions #1 | **Medium-high** — needs user/orchestrator confirmation before implementing; fallback (sampling `/proc/self/statm`) is fully safe |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+> Resolutions locked by orchestrator decisions in 01-CONTEXT.md: Q1→D-08 (counting GlobalAlloc REJECTED — `unsafe impl` forbidden; statm sampling fallback), Q2→D-09 (baseline artifacts committed to `.planning/baselines/`), Q3→D-10 (CI does not run benches; local smoke runs only).
 
 1. **Does the mission's safe-Rust rule bind bench binaries too?** The `GlobalAlloc` trait *requires* `unsafe impl`. CONTEXT.md D-04 restricts D-04's RSS method to safe code, and SAFETY-01 says "no unsafe blocks ... anywhere in changed code". Recommendation: ask the user; default to the fully-safe fallback (periodic `/proc/self/statm` sampling around workload windows, plus `/usr/bin/time -v` cross-check) if the strict reading applies. Allocation counting then becomes approximate — acceptable since MEM-01 is Phase 2 and Phase 1 only needs the metric *producible*.
 2. **Where exactly do baseline artifacts live?** Recommendation: `.planning/baselines/phase1-2026-12-16.md` (committed summary table + metadata block), since `commit_docs: true` and `target/` is gitignored. Confirm with orchestrator if a different convention is preferred.
