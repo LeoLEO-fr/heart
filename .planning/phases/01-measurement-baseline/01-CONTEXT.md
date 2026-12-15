@@ -27,6 +27,12 @@ Deliver reproducible measurements for the Pulse Atlas workspace so that later op
 - **D-06:** fmt/clippy/test gates must be green on HEAD before any optimization commits (already recorded in `.planning/STATE.md` baseline section, HEAD e1947f0). Benchmark harness code itself must pass the same gates (`--workspace`, `--locked`).
 - **D-07:** The physiology contract is untouched in this phase: `MODEL.md` formulas and `simulation/tests/model.rs` expectations (5.04 L/min, 120/80 mmHg) must remain exactly as-is.
 
+
+### Orchestrator decisions (autonomous, locking research open questions)
+- **D-08:** SAFE RUST binds bench binaries too — the counting `GlobalAlloc` approach is REJECTED (it requires `unsafe impl`). Use the fully-safe `/proc/self/statm` sampling fallback for allocation/memory metrics. No unsafe anywhere in the workspace.
+- **D-09:** Baseline artifacts live in committed `.planning/baselines/` (Criterion results in gitignored `target/criterion/` must be transcribed).
+- **D-10:** CI does not run benches; local smoke runs only. Criterion is added as a dev-dependency with `default-features = false, features = ["cargo_bench_support"]` (justified: mission baseline requirement, minimal footprint per research).
+- **D-11:** `simulation/examples/performance.rs` stays as the manual tool; three Criterion bench targets are added alongside it (blood init, CPU particles, anatomy build) per research.
 ### The agent's discretion
 - Exact benchmark suite composition, Criterion vs hand-rolled harness choice, and measurement tooling details are at the agent's discretion, subject to D-01–D-07.
 
