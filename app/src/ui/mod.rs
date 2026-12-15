@@ -10,6 +10,7 @@ use eframe::{egui::*, egui_wgpu};
 use simulation::{Cell, Sim, blood::Blood};
 use std::{sync::Arc, time::Instant};
 use tracing::{debug, info, warn};
+mod directory;
 mod mobile;
 mod panels;
 mod viewport;
@@ -100,6 +101,7 @@ pub struct Atlas {
     last: Instant,
     mode: usize,
     selected: Id,
+    directory: directory::Directory,
     circuit: u8,
     isolate: bool,
     labels: bool,
@@ -167,6 +169,7 @@ impl Atlas {
                 last: Instant::now(),
                 mode: 0,
                 selected: an::AORTA,
+                directory: Default::default(),
                 circuit: 0,
                 isolate: false,
                 labels: true,
@@ -278,7 +281,7 @@ impl Atlas {
         self.guide = self.blood.seeds[0];
     }
     pub(crate) fn render(&mut self, ctx: &Context, dt: f32) {
-        if ctx.input(|i| i.key_pressed(Key::Space)) {
+        if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::Space)) {
             self.sim.paused = !self.sim.paused;
             info!(paused = self.sim.paused, "simulation pause toggled");
         }
@@ -287,7 +290,7 @@ impl Atlas {
             self.presentation = false;
             self.following = false
         }
-        if ctx.input(|i| i.key_pressed(Key::F)) {
+        if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(Key::F)) {
             self.presentation = !self.presentation
         }
         let safe = ctx.screen_rect() - self.safe_area;
@@ -457,6 +460,32 @@ impl eframe::App for Atlas {
 }
 #[cfg(test)]
 impl Atlas {
+    pub fn inspect_joint(&mut self, name: &str) {
+        let (center, distance) = match name {
+            "shoulder-high" | "shoulder-low" | "shoulder-medium" => (v(-18.4, 7.35, 0.), 6.),
+            "axillary" => (v(-23.55, -4., 0.), 8.),
+            "elbow" => (v(-28.5, -21., 1.5), 7.),
+            "thigh" => (v(-7.4, -49., 1.), 7.),
+            "neck" => (v(-3.2, 23., 0.8), 8.),
+            _ => unreachable!(),
+        };
+        self.camera = Camera::new(Pose::front(center, distance));
+        self.presentation = true;
+        self.references = false;
+        self.cells = false;
+        self.labels = false;
+        self.realism = match name {
+            "shoulder-low" => Realism::Low,
+            "shoulder-medium" => Realism::Medium,
+            _ => Realism::High,
+        };
+        self.sim.params.diameter = match name {
+            "elbow" => 0.65,
+            "thigh" => 1.45,
+            _ => 1.,
+        };
+    }
+
     pub fn check_mobile(&self, idx: usize) {
         assert_eq!(self.mode, idx.min(2));
         assert_eq!(self.controls, idx >= 3);

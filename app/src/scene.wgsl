@@ -25,7 +25,8 @@ struct Vertex {
     @location(0) p:vec4f, @location(1) n:vec4f, @location(2) anchor:vec4f, @location(3) attrs:vec4f
 }
 struct Out {
-    @builtin(position) clip:vec4f, @location(0) p:vec4f, @location(1) n:vec4f, @location(2) attrs:vec4f
+    @builtin(position) clip:vec4f, @location(0) p:vec4f, @location(1) n:vec4f, @location(2) attrs:vec4f,
+    @location(3) selection:f32, @location(4) radius:f32
 }
 fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
 @vertex fn organ(i:Vertex)->Out{
@@ -72,8 +73,10 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
         p=mix(p,a,open*.79)+vec3f(0.,select(-1.,1.,outlet)*open*i.anchor.w,0.);
     }
     var clip=frame.vp*vec4f(p,1.);
-    if !visible(i.attrs.y) || (frame.view.x==1. && (mat==0. || mat>=13.) && distance(i.p.xyz,a)<.52) {clip=vec4f(2.,2.,2.,1.);}
-    return Out(clip,vec4f(p,mat),i.n,i.attrs);
+    if !visible(i.attrs.y) {clip=vec4f(2.,2.,2.,1.);}
+    // A branch patch may span multiple named structures. Interpolate the
+    // selection mask, since interpolating IDs can select unrelated anatomy.
+    return Out(clip,vec4f(p,mat),i.n,i.attrs,select(0.,1.,id==frame.view.y),i.anchor.w);
 }
 fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
     let v=vec3f(p.x,cos(ax)*p.y-sin(ax)*p.z,sin(ax)*p.y+cos(ax)*p.z);
@@ -120,10 +123,21 @@ fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
     var clip=frame.vp*vec4f(p,1.);
     let thin=index!=0u && pos.w>.13 && hash(vec2f(k0,9.))<.64;
     if frame.view.x!=2. && ((frame.options.y>0. && data.w==0.) || !visible(c) || thin || (frame.view.x==1. && pos.w<.14)){clip=vec4f(2.,2.,2.,1.);}
-    return Out(clip,vec4f(p,7.),vec4f(normal,o),vec4f(-1.,c,i.attrs.zw));
+    return Out(clip,vec4f(p,7.),vec4f(normal,o),vec4f(-1.,c,i.attrs.zw),0.,0.);
 }
 fn blood(o:f32)->vec3f{
     return mix(vec3f(.082,.42,.99),vec3f(.98,.157,.21),o);
+}
+// Trim the low-detail cutaway per fragment. Sending individual vertices
+// offscreen stretches triangles shared by large and small branches.
+fn visible_wall(i:Out,front:bool)->bool {
+    let p=i.p.xyz;
+    let cut=frame.view.x==1. && (i.radius<.52 || (p.y<1.1 && abs(p.x)<5.4 && p.z>0.));
+    return front && !cut;
+}
+@fragment fn wall_depth(i:Out,@builtin(front_facing) front:bool)->@location(0) vec4f {
+    if !visible_wall(i,front) {discard;}
+    return vec4f(0.);
 }
 @fragment fn shade(i:Out,@builtin(front_facing) front:bool)->@location(0) vec4f{
     let mat=round(i.p.w);
@@ -166,8 +180,7 @@ fn blood(o:f32)->vec3f{
             base+=vec3f(.03,.30,.26)*emphasis;
         }
     }else if mat==0. || mat>=13. {
-        if !front{discard;}
-        if frame.view.x==1. && p.y<1.1 && abs(p.x)<5.4 && p.z>0.  {discard;}
+        if !visible_wall(i,front) {discard;}
         alpha=.66+.29*rim;
         base*=.91;
         if mat>=13. {
@@ -175,7 +188,10 @@ fn blood(o:f32)->vec3f{
             // striations when a pixel spans multiple fibres.
             let angle=uv.x*6.2831853;
             let phase=angle*19.+2.2*sin(uv.y*2.+angle*3.)+uv.y*1.4;
-            let fade=1.-smoothstep(.012,.055,length(dx)+length(dy));
+            // The longitudinal UV coordinate measures distance from the
+            // nearest end. Fade fibres where different vessel frames meet.
+            let fade=(1.-smoothstep(.012,.055,length(dx)+length(dy)))
+                *smoothstep(0.,max(.08,1.8*i.radius),uv.y);
             let fibers=fade*(.052*sin(phase)+.025*sin(phase*2.+uv.y*6.));
             let tissue=mix(vec3f(.17,.26,.52),vec3f(.77,.19,.155),o);
             base=mix(base,tissue,.58)+fibers+.035*fade*(grain-.5);
@@ -222,6 +238,6 @@ fn blood(o:f32)->vec3f{
         color=mix(color,mix(vec3f(.07,.08,.10),vec3f(.93,.93,.95),frame.palette.x),.78);
         alpha*=.48;
     }
-    if id==frame.view.y && (mat<6. || mat>=13.) {color+=mix(vec3f(.10,.34,.62),vec3f(.16,.44,.75),frame.palette.x)*(.55+rim*2.);}
+    if i.selection>0. && (mat<6. || mat>=13.) {color+=i.selection*mix(vec3f(.10,.34,.62),vec3f(.16,.44,.75),frame.palette.x)*(.55+rim*2.);}
     return vec4f(color,alpha);
 }

@@ -1,5 +1,8 @@
 use super::*;
-use std::f32::consts::TAU;
+mod abdomen;
+mod head;
+mod limbs;
+mod thorax;
 
 // A branch carries both the outward chain and its return, in root-to-tip order.
 #[derive(Clone, Default)]
@@ -41,7 +44,7 @@ impl Atlas {
             ),
         };
         let (info, direction) = match name {
-            "Aorta" => (
+            "Ascending aorta" => (
                 "The largest artery receives the left ventricle’s stroke volume. Its elastic wall stretches during ejection and recoils during relaxation.",
                 "Aortic valve → aortic arch",
             ),
@@ -73,6 +76,18 @@ impl Atlas {
                 "Collects blood from the heart muscle into a common venous channel on the posterior heart.",
                 "Cardiac veins → right atrium",
             ),
+            "Hepatic portal vein" => (
+                "Blood from the digestive organs and spleen crosses a second capillary bed in the liver.",
+                "Digestive organs → liver sinusoids",
+            ),
+            "Hepatic sinusoids" => (
+                "These liver channels receive blood from the hepatic artery and portal vein. Both routes drain into hepatic veins.",
+                "Liver → hepatic veins",
+            ),
+            "Glomerular capillaries" => (
+                "Fluid filters into the nephron while blood cells continue into the efferent arteriole.",
+                "Afferent arteriole → efferent arteriole",
+            ),
             "Renal artery" => (
                 "A paired branch of the abdominal aorta that supplies a kidney for oxygen delivery and filtration.",
                 "Abdominal aorta → kidney",
@@ -86,9 +101,12 @@ impl Atlas {
         let id = self.parts.len();
         self.parts.push(Part {
             name: name.into(),
+            side: "",
+            code: "",
             kind: k,
             circuit: if lung { 2 } else { 1 },
             oxygen,
+            gas_exchange: k == Bed,
             center: points[points.len() / 2],
             axes: Vec3::splat(r),
             info,
@@ -99,6 +117,36 @@ impl Atlas {
         });
         id
     }
+    // Independent supply and drainage let several territories share a single
+    // collecting vein or arterial trunk without duplicating geometry.
+    fn supply(&mut self, b: &Branch, name: &str, r: f32, pts: &[Vec3]) -> Branch {
+        let mut next = b.clone();
+        let mut nodes = vec![*self.parts[*b.out.last().unwrap()].points.last().unwrap()];
+        nodes.extend(pts);
+        next.out.push(self.path(name, Artery, b.lung, r, &nodes));
+        next
+    }
+
+    fn drain(&mut self, b: &Branch, name: &str, r: f32, pts: &[Vec3]) -> Branch {
+        let mut next = b.clone();
+        let mut nodes: Vec<_> = pts.iter().rev().copied().collect();
+        nodes.push(self.parts[*b.back.last().unwrap()].points[0]);
+        next.back.push(self.path(name, Vein, b.lung, r, &nodes));
+        next
+    }
+
+    fn territory(&mut self, b: &Branch, names: (&str, &str), r: f32, pts: &[Vec3], dir: Vec3) {
+        let offset = dir.normalize().any_orthonormal_vector() * (2.4 * r);
+        let twig = self.pair(b, names, r, pts, offset);
+        self.fan(&twig, dir, r * 0.46, 0, dir.x + dir.y);
+    }
+
+    fn code_since(&mut self, start: usize, code: &'static str) {
+        for p in &mut self.parts[start..] {
+            p.code = code;
+        }
+    }
+
     fn pair(
         &mut self,
         b: &Branch,
@@ -185,12 +233,14 @@ impl Atlas {
     pub(super) fn network(&mut self) {
         let [ra, rv, la, lv, t, m, p, a] = std::array::from_fn(|i| self.parts[i].center);
         let arch = v(0., 7.7, 0.);
-        let root = self.path(
-            "Aorta",
+        let ostia = v(1.2, 1.5, 1.65);
+        let root = self.path("Aortic root", Artery, false, 1.19, &[a, ostia]);
+        let ascending = self.path(
+            "Ascending aorta",
             Artery,
             false,
             1.18,
-            &[a, v(1., 3., 1.55), v(-0.45, 5.75, 1.), arch],
+            &[ostia, v(1., 3., 1.55), v(-0.45, 5.75, 1.), arch],
         );
         let svc = self.path(
             "Superior vena cava",
@@ -204,21 +254,12 @@ impl Atlas {
             Vein,
             false,
             1.06,
-            &[
-                v(-1.5, -18., -3.8),
-                v(-1.9, -9., -3.4),
-                v(-2.95, -3., -1.6),
-                ra,
-            ],
+            &[v(-1.9, -9., -3.4), v(-2.95, -3., -1.6), ra],
         );
         let arch_left = v(1.6, 8.35, -1.7);
-        let turn = self.path(
-            "Aortic arch",
-            Artery,
-            false,
-            1.07,
-            &[arch, v(0.8, 8.22, -0.8), arch_left],
-        );
+        let origin = v(0.8, 8.22, -0.8);
+        let turn = self.path("Aortic arch", Artery, false, 1.07, &[arch, origin]);
+        let arch_branch = self.path("Aortic arch", Artery, false, 1.05, &[origin, arch_left]);
         let distal = self.path(
             "Distal aortic arch",
             Artery,
@@ -231,10 +272,10 @@ impl Atlas {
             Artery,
             false,
             0.86,
-            &[v(2.6, 4.5, -5.), v(2., -3., -5.)],
+            &[v(2.6, 4.5, -5.), v(2., 2., -5.)],
         );
         let upper = Branch {
-            out: vec![root],
+            out: vec![root, ascending],
             back: vec![svc],
             lung: false,
         };
@@ -243,73 +284,82 @@ impl Atlas {
             Vein,
             false,
             0.4,
-            &[v(-1.75, -3., -5.8), v(-1.8, 4., -5.), v(-3.55, 7.1, -0.6)],
+            &[v(-1.75, 2., -5.8), v(-1.8, 4., -5.), v(-3.55, 7.1, -0.6)],
         );
-        let mut ribs = Branch {
-            out: vec![root, turn, distal, desc],
+        let ribs = Branch {
+            out: vec![root, ascending, turn, arch_branch, distal, desc],
             back: vec![svc, azygos],
             lung: false,
         };
-        for k in 0..4 {
-            let y = -3. - k as f32 * 2.7;
-            for s in [-1., 1.] {
-                let chest = self.pair(
-                    &ribs,
-                    ("Intercostal artery", "Intercostal vein"),
-                    0.13,
-                    &[
-                        v(s * 6., y + 0.48, -6.8),
-                        v(s * 12., y, -4.2),
-                        v(s * 13.8, y - 1.6, 0.),
-                        v(s * 12., y - 2.2, 4.8),
-                    ],
-                    v(0., -0.44, 0.),
-                );
-                self.fan(&chest, v(-s * 1.6, -0.2, 0.8), 0.073, 1, k as f32);
-            }
-            if k != 3 {
-                ribs = self.pair(
-                    &ribs,
-                    ("Thoracic aorta", "Azygos vein"),
-                    0.73,
-                    &[v(1.85, y - 2.7, -5.)],
-                    v(-3.6, 0., -0.8),
-                );
-            }
-        }
-        let mut lower = ribs;
-        lower.back = vec![ivc];
-        lower.out.push(self.path(
-            "Descending aorta",
-            Artery,
+        let innominate = self.path(
+            "Left brachiocephalic vein",
+            Vein,
             false,
+            0.7,
+            &[v(4.5, 9., 0.8), v(1., 8., 1.4), v(-3.55, 7.1, -0.6)],
+        );
+        let mut thorax = self.thorax(ribs, innominate);
+        thorax.back = vec![ivc];
+        let celiac = self.supply(&thorax, "Descending aorta", 0.79, &[v(1.55, -13., -5.)]);
+        let mesenteric = self.supply(&celiac, "Abdominal aorta", 0.77, &[v(1.2, -15., -4.9)]);
+        let lower = self.pair(
+            &mesenteric,
+            ("Abdominal aorta", "Inferior vena cava"),
             0.77,
-            &[v(1.85, -11.1, -5.), v(1., -18., -4.8)],
-        ));
-        let pelvis = self.pair(
+            &[v(1., -18., -4.8)],
+            v(-2.5, 0., 1.),
+        );
+        let distal_abdomen = self.pair(
             &lower,
             ("Abdominal aorta", "Inferior vena cava"),
             0.74,
-            &[v(1., -25., -4.), v(0.65, -34., -3.)],
+            &[v(1., -25., -4.)],
             v(-1.85, 0., 0.35),
         );
-        for s in [-1., 1.] {
-            for k in 0..3 {
-                let y = -21. - k as f32 * 3.6;
-                let abdomen = self.pair(
-                    &lower,
-                    ("Lumbar artery", "Lumbar vein"),
-                    0.2,
-                    &[
-                        v(s * 3., y + 1.5, -5.5),
-                        v(s * 7., y, -5.6),
-                        v(s * 10., y - 1., -3.5),
-                    ],
-                    v(0., 0.55, 0.),
-                );
-                self.fan(&abdomen, v(s * 0.85, -0.45, 1.9), 0.1, 1, k as f32);
-            }
-        }
+        let pelvis = self.pair(
+            &distal_abdomen,
+            ("Abdominal aorta", "Inferior vena cava"),
+            0.69,
+            &[v(0.65, -34., -3.)],
+            v(-1.85, 0., 0.35),
+        );
+        self.abdomen(&celiac, &mesenteric, &distal_abdomen);
+        let basilar = self.path(
+            "Basilar artery",
+            Artery,
+            false,
+            0.22,
+            &[v(0., 29., -2.), v(0., 32., -1.6)],
+        );
+        // A common confluence connects both transverse sinuses to the midline
+        // sinuses without drawing duplicated veins on top of each other.
+        let sagittal = self.path(
+            "Superior sagittal sinus",
+            Vein,
+            false,
+            0.31,
+            &[
+                v(0., 40., 5.),
+                v(0., 42., -1.),
+                v(0., 38., -6.7),
+                v(0., 32., -7.),
+            ],
+        );
+        let straight = self.path(
+            "Straight sinus",
+            Vein,
+            false,
+            0.24,
+            &[v(0., 34., -2.), v(0., 32., -7.)],
+        );
+        let galen = self.path(
+            "Great cerebral vein",
+            Vein,
+            false,
+            0.21,
+            &[v(0., 34.5, -1.), v(0., 34., -2.)],
+        );
+        let mut anterior = Vec::new();
         let trunk = self.path(
             "Pulmonary trunk",
             Artery,
@@ -327,6 +377,7 @@ impl Atlas {
                 0.82,
                 &[v(2.35, 5., 0.2), pt(4.5, 4., -1.), pt(7.5, 2., -1.5)],
             );
+            let lung_start = self.parts.len();
             for h in [-1., 1.] {
                 let base = pt(8., 1. + h * 1.6, -2.8);
                 let vein = self.path(
@@ -344,31 +395,78 @@ impl Atlas {
                     back: vec![vein],
                     lung: true,
                 };
-                for k in 0..5 {
-                    let angle = TAU * (k as f32) / 5. + 0.5;
-                    let ray = pt(
-                        2. + angle.cos() * 2.9,
-                        h * (3.25 + angle.cos()),
-                        angle.sin() * 4.,
-                    );
-                    let dest = pt(7.5, 1.6, -2.) + ray;
+                let start = self.parts.len();
+                let lobe = self.pair(
+                    &b,
+                    ("Lobar artery", "Lobar vein"),
+                    0.46,
+                    &[pt(8.5, 1.5 + h * 1.35, -1.7)],
+                    pt(0.25, -0.36, -0.52),
+                );
+                self.code_since(
+                    start,
+                    if h > 0. {
+                        "Superior lobe"
+                    } else {
+                        "Inferior lobe"
+                    },
+                );
+                let middle = if h > 0. && s < 0. {
+                    let start = self.parts.len();
                     let branch = self.pair(
                         &b,
                         ("Lobar artery", "Lobar vein"),
-                        0.34,
-                        &[dest - ray * 0.48, dest],
+                        0.38,
+                        &[pt(9., 0., 0.)],
+                        pt(0.4, -0.35, -0.48),
+                    );
+                    self.code_since(start, "Middle lobe");
+                    Some(branch)
+                } else {
+                    None
+                };
+                for k in 0..5 {
+                    let start = self.parts.len();
+                    // Typical bronchopulmonary territories S1–S10, including
+                    // the right middle lobe and the left lingula (S4–5).
+                    let index = k + if h > 0. { 0 } else { 5 };
+                    let dest = [
+                        pt(9., 7.4, -1.8),
+                        pt(11., 5.3, -4.8),
+                        pt(10., 4.7, 1.9),
+                        pt(12.6, 1.5, 0.6),
+                        pt(9., 0., 2.1),
+                        pt(10.2, 0., -5.8),
+                        pt(7.5, -4.6, -2.),
+                        pt(9.8, -4.5, 1.5),
+                        pt(13., -4.1, -1.8),
+                        pt(10.8, -4.4, -5.5),
+                    ][index];
+                    let direction = (dest - pt(9.5, 1.7, -2.)).normalize() * 1.95;
+                    let branch = self.pair(
+                        if k >= 3 {
+                            middle.as_ref().unwrap_or(&lobe)
+                        } else {
+                            &lobe
+                        },
+                        ("Segmental pulmonary artery", "Segmental pulmonary vein"),
+                        0.29,
+                        &[dest],
                         pt(0.42, -0.6, -0.52),
                     );
-                    self.fan(
-                        &branch,
-                        pt(0.5 + angle.cos() * 1.1, h * 1.95, angle.sin() * 1.15),
-                        0.18,
-                        2,
-                        angle,
+                    self.fan(&branch, direction, 0.18, 2, index as f32);
+                    self.code_since(
+                        start,
+                        ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"][index],
                     );
                 }
             }
-            let great = if s < 0. {
+            for p in &mut self.parts[lung_start..] {
+                if !p.name.starts_with(side) {
+                    p.side = side;
+                }
+            }
+            let mut great = if s < 0. {
                 self.pair(
                     &upper,
                     ("Brachiocephalic trunk", "Right brachiocephalic vein"),
@@ -377,19 +475,13 @@ impl Atlas {
                     v(-2.1, 0., -0.25),
                 )
             } else {
-                let innominate = self.path(
-                    "Left brachiocephalic vein",
-                    Vein,
-                    false,
-                    0.7,
-                    &[v(4.5, 9., 0.8), v(1., 8., 1.4), v(-3.55, 7.1, -0.6)],
-                );
                 Branch {
-                    out: vec![root, turn],
+                    out: vec![root, ascending, turn],
                     back: vec![svc, innominate],
                     lung: false,
                 }
             };
+            let start = self.parts.len();
             let neck = self.pair(
                 &great,
                 ("Common carotid artery", "Internal jugular vein"),
@@ -397,92 +489,48 @@ impl Atlas {
                 &[pt(2.1, 10., -0.8), pt(2.75, 16., 0.), pt(2.5, 23., 0.8)],
                 pt(1.55, 0., -0.4),
             );
-            for k in 0..6 {
-                let angle = TAU * k as f32 / 6.;
-                let head = self.pair(
-                    &neck,
-                    ("Cranial artery", "Cranial vein"),
-                    0.24,
-                    &[
-                        pt(3., 27., angle.sin() * 3.),
-                        pt(
-                            4. + angle.cos() * 2.4,
-                            32. + angle.cos() * 4.,
-                            angle.sin() * 5.,
-                        ),
-                    ],
-                    pt(0.5, 0.4, -0.38),
-                );
-                self.fan(
-                    &head,
-                    pt(angle.cos(), 2.9, angle.sin() * 1.6),
-                    0.14,
-                    2,
-                    angle,
-                );
+            if s > 0. {
+                great.out.push(arch_branch);
             }
-            let face = self.pair(
-                &neck,
-                ("Facial artery", "Facial vein"),
-                0.19,
-                &[pt(4.5, 26., 4.), pt(4., 29., 7.)],
-                pt(0.5, 0., 0.1),
-            );
-            self.fan(&face, pt(-1., 1.2, 0.25), 0.092, 2, s);
-            let arm = self.pair(
+            let shoulder = self.pair(
                 &great,
                 ("Subclavian artery", "Subclavian vein"),
                 0.55,
-                &[pt(4., 10.5, 0.), pt(10., 11., 0.6), pt(18., 8., 0.)],
+                &[pt(4., 10.5, 0.), pt(6., 10.8, 0.35)],
                 pt(0.8, -1.3, 0.55),
             );
-            self.fan(&arm, pt(1.55, 0.05, 0.), 0.22, 2, 0.);
-            let upper_arm = self.pair(
-                &arm,
-                ("Axillary artery", "Axillary vein"),
-                0.42,
-                &[pt(21., 3., 0.5), pt(23., -4., 0.)],
-                pt(1.1, 0., -0.3),
-            );
-            let deep = self.pair(
-                &upper_arm,
-                ("Deep brachial artery", "Deep brachial vein"),
-                0.21,
-                &[pt(25., -7., -1.), pt(27., -12., -1.)],
-                pt(0.52, 0., -0.1),
-            );
-            self.fan(&deep, pt(0.35, -1.85, 0.), 0.12, 2, 1.2);
-            let elbow = self.pair(
-                &upper_arm,
-                ("Brachial artery", "Brachial vein"),
-                0.36,
-                &[pt(25., -12., 0.), pt(28., -21., 1.5)],
-                pt(1.1, 0., -0.3),
-            );
-            for h in [-1., 1.] {
-                let wrist = self.pair(
-                    &elbow,
-                    if h < 0. {
-                        ("Ulnar artery", "Ulnar vein")
-                    } else {
-                        ("Radial artery", "Radial vein")
-                    },
-                    0.24,
-                    &[pt(31. + h * 1.4, -29., 2.), pt(36. + h, -45., 4.)],
-                    pt(0.62, 0., 0.35),
+            anterior.push(self.head_neck(
+                &neck,
+                &shoulder,
+                [basilar, sagittal, straight, galen],
+                s,
+            ));
+            self.upper_ribs(&shoulder);
+            self.arm(&shoulder, s);
+            for (k, code) in ["I", "II", "III", "IV"].into_iter().enumerate() {
+                let first = self.parts.len();
+                let y = -20. - k as f32 * 3.6;
+                let abdomen = self.pair(
+                    if k < 2 { &lower } else { &distal_abdomen },
+                    ("Lumbar artery", "Lumbar vein"),
+                    0.16,
+                    &[
+                        pt(3., y + 1.5, -5.5),
+                        pt(7., y, -5.6),
+                        pt(10., y - 1., -3.5),
+                    ],
+                    v(0., 0.55, 0.),
                 );
-                for j in 0..if h < 0. { 3 } else { 2 } {
-                    let x = 36. + h * (j as f32 * 1.65 + 0.65);
-                    let digit = self.pair(
-                        &wrist,
-                        ("Digital artery", "Digital vein"),
-                        0.105,
-                        &[pt(x, -50., 5.), pt(x + 1., -57. + (x - 37.).abs(), 5.5)],
-                        pt(0.32, 0., 0.05),
-                    );
-                    self.bed(&digit, v(0.2, -1., 0.1), "Fingertip capillaries");
-                }
+                self.fan(&abdomen, pt(0.85, -0.45, 1.9), 0.09, 1, k as f32);
+                self.code_since(first, code);
             }
+            self.territory(
+                &celiac,
+                ("Inferior phrenic artery", "Inferior phrenic vein"),
+                0.14,
+                &[pt(7., -10., -3.), pt(11., -9., -1.)],
+                pt(0.9, -0.5, 0.5),
+            );
             let renal = self.pair(
                 &lower,
                 ("Renal artery", "Renal vein"),
@@ -490,106 +538,34 @@ impl Atlas {
                 &[pt(5., -17., -4.), pt(8., -18., -5.)],
                 pt(0., 0.75, 0.6),
             );
-            self.fan(&renal, pt(1.65, 0., -0.3), 0.17, 2, 0.2);
-            let hip = self.pair(
-                &pelvis,
-                ("Iliac artery", "Iliac vein"),
-                0.57,
-                &[pt(4., -39., -3.), pt(8., -45., 0.)],
-                pt(-1.35, 0., 0.4),
+            let mut gonadal = distal_abdomen.clone();
+            if s > 0. {
+                gonadal.back.clone_from(&renal.back);
+            }
+            self.territory(
+                &gonadal,
+                ("Gonadal artery", "Gonadal vein"),
+                0.13,
+                &[pt(4., -29., -2.), pt(5., -38., 0.)],
+                pt(0.4, -1., 0.3),
             );
-            self.fan(&hip, pt(2., -2., -1.), 0.25, 2, 0.);
-            let deep_leg = self.pair(
-                &hip,
-                ("Deep femoral artery", "Deep femoral vein"),
-                0.31,
-                &[pt(11., -51., -1.), pt(12., -62., 0.)],
-                pt(-0.9, 0., 0.45),
+            let mut adrenal = if s < 0. { lower.clone() } else { renal.clone() };
+            adrenal.out = lower.out.clone();
+            self.territory(
+                &adrenal,
+                ("Middle suprarenal artery", "Suprarenal vein"),
+                0.12,
+                &[pt(6., -15., -4.)],
+                pt(0.4, -0.1, 0.6),
             );
-            self.fan(&deep_leg, pt(0., -3.5, 0.), 0.16, 2, 0.3);
-            let thigh = self.pair(
-                &hip,
-                ("Femoral artery", "Femoral vein"),
-                0.46,
-                &[pt(9., -57., 1.), pt(7., -70., -1.), pt(8., -82., -2.)],
-                pt(-1.15, 0., 0.1),
-            );
-            self.fan(&thigh, pt(0., -1.7, 0.), 0.18, 2, 0.6);
-            for h in [-1., 1.] {
-                let shin = self.pair(
-                    &thigh,
-                    ("Tibial artery", "Tibial vein"),
-                    0.26,
-                    &[
-                        pt(8. + h * 1.65, -91., -1.),
-                        pt(9. + h, -111., 0.),
-                        pt(9. + h, -119., 2.),
-                    ],
-                    pt(0.62, 0., 0.3),
-                );
-                self.fan(&shin, pt(h * 0.3, -0.7, 2.4), 0.14, 2, 0.3);
+            self.kidney(&renal, s);
+            self.leg(&pelvis, s);
+            for p in &mut self.parts[start..] {
+                p.side = side;
             }
         }
-        // The coronary ostia arise above the aortic valve. Both marginal
-        // trees drain through cardiac veins to the coronary sinus.
-        let sinus = self.path(
-            "Coronary sinus",
-            Vein,
-            false,
-            0.32,
-            &[v(-3.8, -0.36, -0.8), ra],
-        );
-        for s in [-1., 1.] {
-            let (artery, vein) = if s < 0. {
-                ("Right coronary artery", "Small cardiac vein")
-            } else {
-                ("Left coronary artery", "Great cardiac vein")
-            };
-            let art = self.path(
-                artery,
-                Artery,
-                false,
-                0.21,
-                &[
-                    a,
-                    v(0.6 + s * 1.8, 0.62, 3.8),
-                    v(0.55 + s * 3., -0.12, 3.75),
-                    v(0.6 + s * 4.38, -0.65, 3.),
-                ],
-            );
-            let ret = self.path(
-                vein,
-                Vein,
-                false,
-                0.19,
-                &[
-                    v(0.6 + s * 4.26, -1., 3.05),
-                    v(0.6 + s * 4.9, -1.1, 1.7),
-                    v(0.6 + s * 5., -0.6, 0.),
-                    v(0.6, -0.5, -2.8),
-                    v(-3.8, -0.36, -0.8),
-                ],
-            );
-            let coronary = Branch {
-                out: vec![art],
-                back: vec![sinus, ret],
-                lung: false,
-            };
-            for j in 0..3 {
-                let f = j as f32;
-                let branch = self.pair(
-                    &coronary,
-                    ("Coronary branch", "Cardiac vein"),
-                    0.11,
-                    &[
-                        v(1. + s * (4.4 - f * 1.5), -1.4, 3.1 + f * 0.62),
-                        v(2. + s * (3.6 - f * 1.43), -3.35, 2.96 + f * 0.52),
-                    ],
-                    v(0.19, -0.05, 0.),
-                );
-                self.bed(&branch, v(0.4, -0.78, -0.7), "Myocardial capillaries");
-            }
-        }
+        self.collateral("Anterior communicating artery", &anterior[1], &anterior[0]);
+        self.coronaries(root, ra);
         // Split transit at each valve so tracer motion can be gated independently.
         let left = self.path(
             "Left ventricular outflow",

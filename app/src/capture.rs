@@ -101,7 +101,22 @@ fn capture() {
         "phone-controls",
         "phone-settings",
     ];
-    let screens: &[&str] = if phone.is_some() { &mobile } else { &desktop };
+    let joints = phone.is_none() && std::env::var_os("PULSE_JOINTS").is_some();
+    let screens: &[&str] = if joints {
+        &[
+            "shoulder-high",
+            "shoulder-medium",
+            "shoulder-low",
+            "axillary",
+            "elbow",
+            "thigh",
+            "neck",
+        ]
+    } else if phone.is_some() {
+        &mobile
+    } else {
+        &desktop
+    };
     for (index, name) in screens.iter().enumerate() {
         use crate::realism::Realism;
         app.realism = match index {
@@ -109,6 +124,9 @@ fn capture() {
             6 | 10 => Realism::Medium,
             _ => Realism::Low,
         };
+        if joints {
+            app.inspect_joint(name);
+        }
         let mut frame = egui::FullOutput::default();
         for n in 0..15 {
             let mut input = egui::RawInput {
@@ -137,7 +155,8 @@ fn capture() {
                     pressed: n == 1,
                     modifiers: Default::default(),
                 });
-            } else if phone.is_none()
+            } else if !joints
+                && phone.is_none()
                 && ((matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
                     || (matches!(index, 3 | 5) && (n == 5 || n == 6))
                     || (index == 4 && matches!(n, 5..=12)))
@@ -230,6 +249,9 @@ fn capture() {
         {
             let pixels = buf.slice(..).get_mapped_range();
             assert!(pixels.as_chunks::<4>().0.iter().any(|p| p[0] > 180));
+            if name.starts_with("shoulder-") {
+                check_shoulder(&pixels, w, h);
+            }
             let out = std::fs::File::create(format!(
                 "../target/{name}{}.png",
                 if light { "-light" } else { "" }
@@ -248,10 +270,32 @@ fn capture() {
             .get::<crate::renderer::Gpu>()
             .unwrap()
             .assert_parity(&d, &q);
+        if joints {
+            continue;
+        }
         if phone.is_some() {
             app.check_mobile(index);
         } else {
             app.check_mode(index);
+        }
+    }
+}
+
+// Sample the two previously exposed wedges on the outer bends between
+// the right subclavian and axillary vessels. Size relative to vertical FOV.
+fn check_shoulder(pixels: &[u8], w: u32, h: u32) {
+    for (dx, dy, channel) in [(0.070, -0.214, 0), (-0.17, 0.12, 2)] {
+        let x = (w as f32 * 0.5 + h as f32 * dx) as u32;
+        let y = (h as f32 * (0.5 + dy)) as u32;
+        for row in y - 2..=y + 2 {
+            for col in x - 2..=x + 2 {
+                let offset = ((row * w + col) * 4) as usize;
+                let px = &pixels[offset..offset + 3];
+                assert!(
+                    px[channel] > px[2 - channel].saturating_add(20),
+                    "open shoulder wall at {col}, {row}: {px:?}"
+                );
+            }
         }
     }
 }

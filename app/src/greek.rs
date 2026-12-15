@@ -88,116 +88,56 @@ pub(super) fn translate(key: &str) -> &str {
             "Οδός επιστροφής χαμηλής πίεσης. Οι φλεβικοί κλάδοι συγκλίνουν και μεταφέρουν αίμα φτωχό σε οξυγόνο στη δεξιά καρδιά."
         }
         "Tissue capillaries → right atrium" => "Τριχοειδή ιστών → δεξιός κόλπος",
-        "Aorta" => "Αορτή",
         "The largest artery receives the left ventricle’s stroke volume. Its elastic wall stretches during ejection and recoils during relaxation." => {
             "Η μεγαλύτερη αρτηρία δέχεται τον όγκο παλμού της αριστερής κοιλίας. Το ελαστικό της τοίχωμα διατείνεται κατά την εξώθηση και επανέρχεται κατά τη χάλαση."
         }
         "Aortic valve → aortic arch" => "Αορτική βαλβίδα → αορτικό τόξο",
-        "Aortic arch" => "Αορτικό τόξο",
         "The arch curves over the left main bronchus. Its branches supply the head, neck and arms." => {
             "Το τόξο περνά πάνω από τον αριστερό κύριο βρόγχο. Οι κλάδοι του αιματώνουν την κεφαλή, τον τράχηλο και τα άνω άκρα."
         }
         "Ascending → descending aorta" => "Ανιούσα → κατιούσα αορτή",
-        "Superior vena cava" => "Άνω κοίλη φλέβα",
         "This wide vein drains the upper body, including the head and arms. It enters the right atrium from above." => {
             "Η μεγάλη αυτή φλέβα συλλέγει το αίμα από το άνω μέρος του σώματος, την κεφαλή και τα άνω άκρα. Εκβάλλει από πάνω στον δεξιό κόλπο."
         }
         "Brachiocephalic veins → right atrium" => "Βραχιονοκεφαλικές φλέβες → δεξιός κόλπος",
-        "Inferior vena cava" => "Κάτω κοίλη φλέβα",
         "The main return vessel below the diaphragm collects blood from the abdomen, pelvis and legs." => {
             "Η κύρια φλέβα κάτω από το διάφραγμα συλλέγει αίμα από την κοιλιά, την πύελο και τα κάτω άκρα."
         }
         "Iliac veins → right atrium" => "Λαγόνιες φλέβες → δεξιός κόλπος",
-        "Pulmonary trunk" => "Πνευμονικό στέλεχος",
         "This short vessel leaves the right ventricle and divides into the two pulmonary arteries. It carries oxygen-poor blood." => {
             "Αυτό το βραχύ αγγείο ξεκινά από τη δεξιά κοιλία και διαιρείται στις δύο πνευμονικές αρτηρίες. Μεταφέρει αίμα φτωχό σε οξυγόνο."
         }
         "Pulmonary valve → lung arteries" => "Πνευμονική βαλβίδα → πνευμονικές αρτηρίες",
-        "Common carotid artery" => "Κοινή καρωτίδα",
         "A paired artery in the neck. Its internal and external branches supply the brain and the face." => {
             "Μία από τις δύο αρτηρίες του τραχήλου. Οι έσω και έξω κλάδοι της αιματώνουν τον εγκέφαλο και το πρόσωπο."
         }
         "Aortic branches → head and neck" => "Κλάδοι αορτής → κεφαλή και τράχηλος",
-        "Left coronary artery" => "Αριστερή στεφανιαία αρτηρία",
-        "Right coronary artery" => "Δεξιά στεφανιαία αρτηρία",
         "Arises near the aortic root and feeds the heart muscle itself. These branches lie along the outer surface." => {
             "Εκφύεται κοντά στη ρίζα της αορτής και αιματώνει τον καρδιακό μυ. Οι κλάδοι της πορεύονται στην εξωτερική επιφάνεια της καρδιάς."
         }
         "Aortic root → myocardium" => "Ρίζα αορτής → μυοκάρδιο",
-        "Coronary sinus" => "Στεφανιαίος κόλπος",
         "Collects blood from the heart muscle into a common venous channel on the posterior heart." => {
             "Συλλέγει αίμα από τον καρδιακό μυ σε έναν κοινό φλεβικό αγωγό στην πίσω επιφάνεια της καρδιάς."
         }
         "Cardiac veins → right atrium" => "Καρδιακές φλέβες → δεξιός κόλπος",
-        "Renal artery" => "Νεφρική αρτηρία",
         "A paired branch of the abdominal aorta that supplies a kidney for oxygen delivery and filtration." => {
             "Ένας από τους δύο κλάδους της κοιλιακής αορτής που παρέχουν αίμα στους νεφρούς για οξυγόνωση και διήθηση."
         }
         "Abdominal aorta → kidney" => "Κοιλιακή αορτή → νεφρός",
-        "Femoral artery" => "Μηριαία αρτηρία",
         "A major continuation of the external iliac artery into the thigh. Its branches supply muscles of the lower limb." => {
             "Συνέχεια της έξω λαγόνιας αρτηρίας στον μηρό. Οι κλάδοι της αιματώνουν τους μυς του κάτω άκρου."
         }
         "Iliac artery → lower limb" => "Λαγόνια αρτηρία → κάτω άκρο",
-        "Pulmonary arteriole" => "Πνευμονικό αρτηρίδιο",
-        "Pulmonary venule" => "Πνευμονικό φλεβίδιο",
-        "Arteriole" => "Αρτηρίδιο",
-        "Venule" => "Φλεβίδιο",
-        "Alveolar capillaries" => "Τριχοειδή κυψελίδων",
-        "Tissue capillaries" => "Τριχοειδή ιστών",
-        "Distal aortic arch" => "Άπω τμήμα αορτικού τόξου",
-        "Descending aorta" => "Κατιούσα αορτή",
-        "Azygos vein" => "Άζυγη φλέβα",
-        "Intercostal artery" => "Μεσοπλεύρια αρτηρία",
-        "Intercostal vein" => "Μεσοπλεύρια φλέβα",
-        "Thoracic aorta" => "Θωρακική αορτή",
-        "Abdominal aorta" => "Κοιλιακή αορτή",
-        "Lumbar artery" => "Οσφυϊκή αρτηρία",
-        "Lumbar vein" => "Οσφυϊκή φλέβα",
-        "Right pulmonary artery" => "Δεξιά πνευμονική αρτηρία",
-        "Right superior pulmonary vein" => "Δεξιά άνω πνευμονική φλέβα",
-        "Right inferior pulmonary vein" => "Δεξιά κάτω πνευμονική φλέβα",
-        "Left pulmonary artery" => "Αριστερή πνευμονική αρτηρία",
-        "Left superior pulmonary vein" => "Αριστερή άνω πνευμονική φλέβα",
-        "Left inferior pulmonary vein" => "Αριστερή κάτω πνευμονική φλέβα",
-        "Lobar artery" => "Λοβαία αρτηρία",
-        "Lobar vein" => "Λοβαία φλέβα",
-        "Brachiocephalic trunk" => "Βραχιονοκεφαλικός κορμός",
-        "Right brachiocephalic vein" => "Δεξιά βραχιονοκεφαλική φλέβα",
-        "Left brachiocephalic vein" => "Αριστερή βραχιονοκεφαλική φλέβα",
-        "Internal jugular vein" => "Έσω σφαγίτιδα φλέβα",
         "Cranial artery" => "Κρανιακή αρτηρία",
         "Cranial vein" => "Κρανιακή φλέβα",
-        "Facial artery" => "Προσωπική αρτηρία",
-        "Facial vein" => "Προσωπική φλέβα",
-        "Subclavian artery" => "Υποκλείδια αρτηρία",
-        "Subclavian vein" => "Υποκλείδια φλέβα",
-        "Axillary artery" => "Μασχαλιαία αρτηρία",
-        "Axillary vein" => "Μασχαλιαία φλέβα",
-        "Deep brachial artery" => "Εν τω βάθει βραχιόνια αρτηρία",
-        "Deep brachial vein" => "Εν τω βάθει βραχιόνια φλέβα",
-        "Brachial artery" => "Βραχιόνια αρτηρία",
-        "Brachial vein" => "Βραχιόνια φλέβα",
-        "Ulnar artery" => "Ωλένια αρτηρία",
-        "Ulnar vein" => "Ωλένια φλέβα",
-        "Radial artery" => "Κερκιδική αρτηρία",
-        "Radial vein" => "Κερκιδική φλέβα",
         "Digital artery" => "Δακτυλική αρτηρία",
         "Digital vein" => "Δακτυλική φλέβα",
-        "Fingertip capillaries" => "Τριχοειδή ακροδακτύλων",
-        "Renal vein" => "Νεφρική φλέβα",
         "Iliac artery" => "Λαγόνια αρτηρία",
         "Iliac vein" => "Λαγόνια φλέβα",
-        "Deep femoral artery" => "Εν τω βάθει μηριαία αρτηρία",
-        "Deep femoral vein" => "Εν τω βάθει μηριαία φλέβα",
-        "Femoral vein" => "Μηριαία φλέβα",
         "Tibial artery" => "Κνημιαία αρτηρία",
         "Tibial vein" => "Κνημιαία φλέβα",
-        "Small cardiac vein" => "Μικρή καρδιακή φλέβα",
-        "Great cardiac vein" => "Μεγάλη καρδιακή φλέβα",
         "Coronary branch" => "Στεφανιαίος κλάδος",
         "Cardiac vein" => "Καρδιακή φλέβα",
-        "Myocardial capillaries" => "Τριχοειδή μυοκαρδίου",
         "Left ventricular outflow" => "Εκροή αριστερής κοιλίας",
         "Right ventricular outflow" => "Εκροή δεξιάς κοιλίας",
         "Right ventricular inflow" => "Εισροή δεξιάς κοιλίας",
@@ -290,6 +230,33 @@ pub(super) fn translate(key: &str) -> &str {
         "Flow" => "Ροή",
         "aortic reference" => "αναφοράς αορτής",
         "tracers" => "σωματίδια",
-        _ => key,
+        "Right" => "Δεξιά",
+        "Left" => "Αριστερά",
+        "Superior lobe" => "Άνω λοβός",
+        "Middle lobe" => "Μέσος λοβός",
+        "Inferior lobe" => "Κάτω λοβός",
+        "Superior segment" => "Άνω τμήμα",
+        "Anterosuperior segment" => "Πρόσθιο άνω τμήμα",
+        "Anteroinferior segment" => "Πρόσθιο κάτω τμήμα",
+        "Inferior segment" => "Κάτω τμήμα",
+        "Posterior segment" => "Οπίσθιο τμήμα",
+        "Fluid filters into the nephron while blood cells continue into the efferent arteriole." => {
+            "Το υγρό διηθείται στον νεφρώνα ενώ τα κύτταρα του αίματος συνεχίζουν στο απαγωγό αρτηρίδιο."
+        }
+        "Afferent arteriole → efferent arteriole" => "Προσαγωγό αρτηρίδιο → απαγωγό αρτηρίδιο",
+        "Search anatomy" => "Αναζήτηση ανατομίας",
+        "Name or Latin term" => "Όνομα ή λατινικός όρος",
+        "No matches" => "Δεν βρέθηκαν αποτελέσματα",
+        "Blood enters from" => "Αίμα από",
+        "Blood flows to" => "Αίμα προς",
+        "Blood from the digestive organs and spleen crosses a second capillary bed in the liver." => {
+            "Το αίμα των πεπτικών οργάνων και του σπλήνα διασχίζει δεύτερο τριχοειδικό δίκτυο στο ήπαρ."
+        }
+        "Digestive organs → liver sinusoids" => "Πεπτικά όργανα → ηπατικά κολποειδή",
+        "These liver channels receive blood from the hepatic artery and portal vein. Both routes drain into hepatic veins." => {
+            "Αυτοί οι δίαυλοι δέχονται αίμα από την ηπατική αρτηρία και την πυλαία φλέβα. Και οι δύο οδοί καταλήγουν στις ηπατικές φλέβες."
+        }
+        "Liver → hepatic veins" => "Ήπαρ → ηπατικές φλέβες",
+        _ => super::vessel(key).map_or(key, |t| t.greek),
     }
 }

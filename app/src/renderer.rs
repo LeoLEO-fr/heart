@@ -74,6 +74,7 @@ fn pipeline(
             attributes: &instance,
         },
     ];
+    let depth_only = entry == "wall_depth";
     let n = match entry {
         "sky" => 0,
         "cell" => 2,
@@ -84,7 +85,7 @@ fn pipeline(
         layout: Some(&layout),
         vertex: VertexState {
             module: shader,
-            entry_point: Some(entry),
+            entry_point: Some(if depth_only { "organ" } else { entry }),
             buffers: &buffers[..n],
             compilation_options: Default::default(),
         },
@@ -102,11 +103,19 @@ fn pipeline(
         },
         fragment: Some(FragmentState {
             module: shader,
-            entry_point: Some(if n == 0 { "background" } else { "shade" }),
+            entry_point: Some(match entry {
+                "sky" => "background",
+                "wall_depth" => "wall_depth",
+                _ => "shade",
+            }),
             targets: &[Some(ColorTargetState {
                 format,
                 blend: Some(BlendState::ALPHA_BLENDING),
-                write_mask: ColorWrites::ALL,
+                write_mask: if depth_only {
+                    ColorWrites::empty()
+                } else {
+                    ColorWrites::ALL
+                },
             })],
             compilation_options: Default::default(),
         }),
@@ -184,6 +193,7 @@ pub struct Gpu {
     vessels: [Option<Geometry>; 2],
     sky: RenderPipeline,
     solid: RenderPipeline,
+    wall_depth: RenderPipeline,
     ghost: RenderPipeline,
     particles: RenderPipeline,
     section: Geometry,
@@ -311,6 +321,7 @@ impl Gpu {
             vessels: [None, None],
             sky: make("sky", false),
             solid: make("organ", true),
+            wall_depth: make("wall_depth", true),
             ghost: make("organ", false),
             particles: make("cell", true),
             bindings,
@@ -490,11 +501,16 @@ impl CallbackTrait for Draw {
             );
         }
         if !micro && !model.cutaway {
-            pass.set_pipeline(&g.solid);
-            g.vessels[usize::from(self.detail)]
+            let walls = g.vessels[usize::from(self.detail)]
                 .as_ref()
-                .expect("prepared vessels")
-                .draw(pass, 1);
+                .expect("prepared vessels");
+            // Resolve the nearest wall before alpha blending. Otherwise a vein
+            // changes colour exactly where its triangles follow a crossing artery
+            // in the index buffer. Cells have already contributed their colour.
+            pass.set_pipeline(&g.wall_depth);
+            walls.draw(pass, 1);
+            pass.set_pipeline(&g.solid);
+            walls.draw(pass, 1);
             if self.references && mode == 0 {
                 pass.set_pipeline(&g.ghost);
                 g.reference.draw(pass, 1);

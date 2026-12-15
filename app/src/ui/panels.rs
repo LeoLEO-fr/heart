@@ -290,25 +290,11 @@ impl Atlas {
             );
             let part = &self.anatomy.parts[self.selected];
             let mut selected = self.selected;
-            ComboBox::from_id_salt("structure")
-                .width(w)
-                .height(340.)
-                .selected_text(RichText::new(tr(&part.name)).size(SECTION).color(p.text))
-                .show_ui(ui, |ui| {
-                    let mut seen = std::collections::HashSet::new();
-                    for (id, p) in self.anatomy.parts.iter().enumerate() {
-                        if p.kind == Kind::Transit
-                            || (self.mode == 2 && !p.vessel())
-                            || !seen.insert(&p.name)
-                        {
-                            continue;
-                        }
-                        ui.selectable_value(&mut selected, id, tr(&p.name));
-                    }
-                });
+            self.directory
+                .show(ui, &self.anatomy, &mut selected, w, self.mode == 2);
             ui.add_space(1.);
             let color = if part.oxygen > 0.5 { p.coral } else { p.blue };
-            let exchange = part.kind == Kind::Bed || part.kind == Kind::Lung;
+            let exchange = part.oxygen_at(1.) != part.oxygen || part.kind == Kind::Lung;
             ui.label(
                 RichText::new(if exchange {
                     tr("Gas exchange")
@@ -364,7 +350,14 @@ impl Atlas {
                     self.circuit = 2
                 }
             }
+            if selected == self.selected {
+                directory::connections(ui, &self.anatomy, &mut selected);
+            }
             if selected != self.selected || focus {
+                if self.mode == 2 && !self.anatomy.parts[selected].vessel() {
+                    self.switch(0);
+                }
+
                 self.focus(selected);
                 if self.mode == 2 {
                     self.camera.goal = Self::home(2)

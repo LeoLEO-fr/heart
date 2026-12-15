@@ -48,17 +48,26 @@ impl std::ops::Index<usize> for Segments {
 pub struct Blood {
     pub segments: Segments,
     pub seeds: Vec<Cell>,
+    guides: Vec<Option<Cell>>,
 }
 impl Blood {
     pub fn new(a: &Atlas) -> Self {
         let mut segments = Segments::default();
         let mut ranges = vec![None::<std::ops::Range<u32>>; a.parts.len()];
         let mut seeds = Vec::new();
+        let mut guides = vec![None; a.parts.len()];
+        // 137 is prime. Fall back to consecutive routes if the atlas size
+        // ever becomes a multiple of the stride, so no lung bed is skipped.
+        let stride = if a.pulmonary.len().is_multiple_of(137) {
+            1
+        } else {
+            137
+        };
         let n = a.systemic.len().max(a.pulmonary.len());
         for i in 0..n {
             let first = segments.routes.len();
             let sys = &a.systemic[i % a.systemic.len()];
-            let pulm = &a.pulmonary[(i * 137) % a.pulmonary.len()];
+            let pulm = &a.pulmonary[(i * stride) % a.pulmonary.len()];
             for route in [sys, pulm] {
                 for (j, &id) in route.iter().enumerate() {
                     if let Some(range) = &ranges[id] {
@@ -102,6 +111,21 @@ impl Blood {
                 }
             }
             let end = segments.routes.len();
+            // Save one entry point per structure, referencing a closed GPU route.
+            // Reuse the shared geometry rather than searching particles per frame.
+            let mut cursor = first;
+            for &id in sys.iter().chain(pulm) {
+                let len = ranges[id].as_ref().unwrap().len();
+                if guides[id].is_none() {
+                    let mut guide = Cell {
+                        state: [(cursor + len / 2) as f32, 0., first as f32, end as f32],
+                        ..Cell::zeroed()
+                    };
+                    guide.advance(&segments, [0.; 4]);
+                    guides[id] = Some(guide);
+                }
+                cursor += len;
+            }
             let duration = (first..end).map(|k| segments[k].delta[3]).sum::<f32>();
             let count = (duration * 0.68).ceil() as usize;
             let mut k = first;
@@ -125,7 +149,15 @@ impl Blood {
                 seeds.push(c);
             }
         }
-        Self { segments, seeds }
+        Self {
+            segments,
+            seeds,
+            guides,
+        }
+    }
+
+    pub fn guide_at(&self, id: anatomy::Id) -> Option<Cell> {
+        self.guides.get(id).copied().flatten()
     }
 }
 impl Cell {

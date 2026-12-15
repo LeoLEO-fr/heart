@@ -1,4 +1,5 @@
 use super::*;
+mod junction;
 use bytemuck::{Pod, Zeroable};
 use std::f32::consts::{PI, TAU};
 #[repr(C)]
@@ -6,7 +7,7 @@ use std::f32::consts::{PI, TAU};
 pub struct Vertex {
     pub position: [f32; 4], // xyz, material
     pub normal: [f32; 4],   // xyz, oxygen
-    pub anchor: [f32; 4],   // xyz, motion weight
+    pub anchor: [f32; 4],   // xyz, motion weight or nominal vessel radius
     pub meta: [f32; 4],     // part, circuit, u, v
 }
 #[derive(Default)]
@@ -50,7 +51,7 @@ impl Mesh {
             }
         }
     }
-    fn tube(&mut self, id: Id, p: &Part, detail: bool, realistic: bool) {
+    fn tube(&mut self, id: Id, p: &Part, detail: bool, realistic: bool) -> junction::Tube {
         let n = if p.radius > 0.3 {
             if detail { 22 } else { 10 }
         } else if detail {
@@ -104,6 +105,11 @@ impl Mesh {
             let t = k as f32 / (pts.len() - 1) as f32;
             length += pts[k].distance(previous);
             previous = pts[k];
+            let margin = if k + 1 == pts.len() {
+                0.
+            } else {
+                length.min((p.length - length).abs())
+            };
             let (r, flatten) = if realistic {
                 let distal = if p.kind == Vein { 1. - t } else { t };
                 let taper = if p.kind == Bed {
@@ -111,8 +117,7 @@ impl Mesh {
                 } else {
                     1. - 0.13 * distal
                 };
-                let flare =
-                    0.065 * (-length.min((p.length - length).abs()) / (1.2 * p.radius)).exp();
+                let flare = 0.065 * (-margin / (1.2 * p.radius)).exp();
                 let flatten = if p.kind == Vein {
                     0.87 + 0.055 * (length * 0.8).sin()
                 } else {
@@ -124,7 +129,9 @@ impl Mesh {
             };
             for j in 0..ring {
                 let x = j as f32 / n as f32;
-                let (sin, cos) = (x * TAU).sin_cos();
+                // Keep both copies of the texture seam bit-identical.
+                let angle = if j == n { 0. } else { x * TAU };
+                let (sin, cos) = angle.sin_cos();
                 let radial = u * cos + w * sin * flatten;
                 let norm = if flatten == 1. {
                     radial
@@ -132,20 +139,20 @@ impl Mesh {
                     (u * cos + w * sin / flatten).normalize()
                 };
                 let wall = if realistic {
-                    1. + 0.017 * (3. * TAU * x + length * 0.71).cos()
-                        + 0.011 * (5. * TAU * x - length).sin()
+                    1. + 0.017 * (3. * angle + length * 0.71).cos()
+                        + 0.011 * (5. * angle - length).sin()
                 } else {
                     1.
                 };
                 self.vertices.push(Vertex {
                     position: (pts[k] + radial * (r * wall)).extend(material).to_array(),
                     normal: norm.extend(p.oxygen_at(t)).to_array(),
-                    anchor: pts[k].extend(0.).to_array(),
+                    anchor: pts[k].extend(p.radius).to_array(),
                     meta: [
                         id as f32,
                         p.circuit as f32,
                         x,
-                        if realistic { length } else { t },
+                        if realistic { margin } else { t },
                     ],
                 });
                 if i > 0 && j < n {
@@ -156,6 +163,12 @@ impl Mesh {
                 }
             }
         }
+        junction::Tube {
+            first: base,
+            last: self.vertices.len() - ring,
+            sides: n,
+            stride: ring,
+        }
     }
     pub fn vessels(a: &Atlas, detail: bool) -> Self {
         Self::network_mesh(a, detail, false)
@@ -165,11 +178,13 @@ impl Mesh {
     }
     fn network_mesh(a: &Atlas, detail: bool, realistic: bool) -> Self {
         let mut m = Self::default();
+        let mut tubes = vec![junction::Tube::default(); a.parts.len()];
         for (id, p) in a.parts.iter().enumerate() {
             if p.vessel() {
-                m.tube(id, p, detail, realistic)
+                tubes[id] = m.tube(id, p, detail, realistic);
             }
         }
+        junction::sew(&mut m, a, &tubes);
         m
     }
     pub fn heart(a: &Atlas, section: bool) -> Self {

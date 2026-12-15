@@ -158,3 +158,20 @@ fn ecg_rate_edit_between_samples() {
             .eq(before.iter().skip(25))
     );
 }
+
+#[test]
+fn every_vessel_has_a_guide_on_a_closed_particle_route() {
+    let a = Atlas::build();
+    let blood = blood::Blood::new(&a);
+    for (id, p) in a.parts.iter().enumerate().filter(|(_, p)| p.vessel()) {
+        let c = blood.guide_at(id).unwrap();
+        assert_eq!(c.data[2] as usize, id, "{}", p.name);
+        let [k, _, first, end] = c.state;
+        assert!(first <= k && k < end);
+        let start = &blood.segments[first as usize];
+        let last = &blood.segments[end as usize - 1];
+        for i in 0..3 {
+            assert!((start.start[i] - last.start[i] - last.delta[i]).abs() < 0.0001);
+        }
+    }
+}

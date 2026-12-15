@@ -272,10 +272,10 @@ impl Atlas {
             } else {
                 box_at(r.left_bottom() + vec2(5., -47.), r.width() - 10., 42.)
             };
-            let name = tr(&p.name);
+            let name = self.anatomy.label(self.selected, tr);
             let name_width = ui
                 .painter()
-                .layout_no_wrap(name.into(), FontId::proportional(13.), pal.accent)
+                .layout_no_wrap(name.clone(), FontId::proportional(13.), pal.accent)
                 .size()
                 .x;
             let response = hit(ui, rect, "mobile-selection");
