@@ -417,6 +417,9 @@ impl eframe::App for Atlas {
             self.safe_area = mobile::insets(_frame, ctx.zoom_factor());
         }
         let now = Instant::now();
+        // Clamp dt to 0.1 s: resuming from background (Android lifecycle) can
+        // produce a huge delta — a known bug class; the clamp keeps the sim
+        // clock sane on resume.
         let dt = (now - self.last).as_secs_f32().min(0.1);
         self.last = now;
         self.render(ctx, dt);
