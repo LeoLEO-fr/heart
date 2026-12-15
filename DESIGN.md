@@ -1,3 +1,4 @@
+<!-- generated-by: gsd-doc-writer -->
 # Pulse Atlas Design
 ## 1. Product and Experience
 Pulse Atlas is an offline, native educational simulator for exploring pulmonary and systemic circulation. The interface should feel calm, precise, and welcoming even while presenting dense 3D anatomy and live physiological data.
@@ -24,20 +25,24 @@ The visual system combines a dark scientific instrument with Zen's warm, paper-l
 - Corners are gently rounded but never inflated or toy-like.
 This is not a bright glassmorphism interface. Blurs, gradients, and shadows should be used sparingly so they do not obscure geometry or reduce contrast.
 ### Existing color tokens
-| Token | Hex | Use |
-| --- | --- | --- |
-| `Background` | `#0C131E` | App canvas and primary surface |
-| `Surface` | `#141F2E` | Cards, toolbar tiles, and controls |
-| `Border / divider` | `#243345` | Dividers, inactive tracks, and focus boundaries |
-| `Text` | `#E7EFFA` | Headings, labels, and primary values |
-| `Secondary text` | `#93A7BF` | Supporting labels and descriptions |
-| `Teal` | `#3BDFC7` | Active state, live data, selections, and primary actions |
-| `Coral` | `#FF5769` | Oxygen-rich or warm alert state |
-| `Blue` | `#4E9AFF` | Oxygen-poor flow |
-| `Active surface` | `#13393D` | Selected card or live control state |
-For a web adaptation, map these to CSS custom properties or an egui theme layer:
+The shipped palette lives in `app/src/theme.rs` and follows iOS 18 system colors. This description supersedes the pre-0.1.9 palette stated earlier in this section. Dark theme (`dark()`):
+| Token | Hex | iOS source | Use |
+| --- | --- | --- | --- |
+| `Background` | `#000000` | systemBackground | App canvas |
+| `Panel` | `#1C1C1E` | secondarySystemBackground | Floating chrome panels (nav, sidebar, monitor) |
+| `Surface` | `#2C2C2E` | tertiarySystemBackground | Cards, tiles, and recessed controls |
+| `Border / divider` | `#3A3A3C` | systemGray4 divider | Dividers and focus boundaries |
+| `Text` | `#FFFFFF` | label | Headings, labels, and primary values |
+| `Secondary text` | `#98989E` | secondaryLabel | Supporting labels and descriptions |
+| `Accent` | `#0A84FF` | systemBlue | Active state, live data, selections, and primary actions |
+| `Coral` | `#FF453A` | systemRed | Oxygen-rich state |
+| `Blue` | `#64A2FF` | derived, lightened off the accent blue | Oxygen-poor flow |
+| `Chart` | `#101012` | derived | Recessed ECG canvas |
+Corner radius is 16 on every surface in both themes. Selection and active surfaces have no dedicated hex of their own: the UI renders the accent at 20% over the background (`accent.gamma_multiply(0.2)`) so the canvas shows through, which replaces the old fixed "Active surface" color.
+For a web adaptation, map these to CSS custom properties or an egui theme layer (the token names are generic):
 ```text
 --pa-bg
+--pa-panel
 --pa-surface
 --pa-edge
 --pa-text
@@ -45,13 +50,17 @@ For a web adaptation, map these to CSS custom properties or an egui theme layer:
 --pa-accent
 --pa-coral
 --pa-blue
---pa-active
+--pa-chart
+--pa-active  /* accent at 20% over the background */
 ```
 ### Light theme
-A light theme is optional but should follow the same hierarchy rather than simply inverting dark colors.
-- Warm paper: `#F2F0E3`
-- Ink: `#2E2E2E`
-- Coral accent: `#F76F53`
-- Blue accent: `#6287F5`
-- Green accent: `#63F78B`
-Light mode should remain clinically neutral and may be used for instructional presentations. 3D anatomy should retain enough contrast with the warm surface; do not reduce vessel or label contrast to preserve a trendy wash.
+The light theme ships alongside the dark one in `theme.rs` (`light()`) and follows the iOS 18 grouped-gray scheme rather than inverting dark colors.
+- Canvas: `#F2F2F7` systemGroupedBackground
+- Panels and cards: `#FFFFFF` secondarySystemGroupedBackground
+- Surface fills: `#E8E8ED`
+- Divider: `#D1D1D6` separator
+- Text: `#000000` label; secondary text `#8E8E93` systemGray
+- Accent: `#007AFF` systemBlue, with the same accent-at-20% selection fill
+- Coral: `#FF3B30` systemRed; blue: `#4D9FFF`
+- Chart canvas: `#F0F0F5`
+Light mode should remain clinically neutral and may be used for instructional presentations. 3D anatomy should retain enough contrast with the light surface; do not reduce vessel or label contrast to preserve a trendy wash.

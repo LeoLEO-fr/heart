@@ -1,3 +1,4 @@
+<!-- generated-by: gsd-doc-writer -->
 # Pulse Atlas
 
 A native, offline educational simulator of pulmonary and systemic circulation. The application uses Rust, wgpu, Metal on macOS, Vulkan on Linux, WGSL, glam, and egui through eframe. All geometry and shaders ship inside the binary. The schematic anatomy, hemodynamics, and synthetic ECG are intended for teaching. They have no clinical or diagnostic use.
@@ -47,7 +48,7 @@ Click the sliders button immediately to the left of Pause, then choose **Languag
 
 ![Low, Medium and High from left to right](docs/Realism.jpg)
 
-On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language` and `realism`. Delete `realism` to restore automatic quality selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
+On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language`, `theme` and `realism`. Delete `realism` to restore automatic quality selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
 
 ## Explore
 
