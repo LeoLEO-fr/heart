@@ -105,6 +105,7 @@ impl Atlas {
         d: &wgpu::Device,
         format: wgpu::TextureFormat,
         adapter: &wgpu::Adapter,
+        cpu_particles: bool,
     ) -> (Self, Gpu) {
         let anatomy = Arc::new(an::Atlas::build());
         debug!(parts = anatomy.parts.len(), "built procedural anatomy");
@@ -126,7 +127,7 @@ impl Atlas {
                 .max(size_of_val(blood.segments.routes.as_slice()))
                 .max(size_of_val(blood.seeds.as_slice()))
                 <= d.limits().max_storage_buffer_binding_size as usize
-            && std::env::var_os("PULSE_CPU").is_none();
+            && cpu_particles;
         let gpu = Gpu::new(d, format, anatomy.clone(), blood.clone(), compute);
         let tracer_backend = if !compute {
             "CPU"

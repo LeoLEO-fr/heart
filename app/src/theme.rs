@@ -2,10 +2,7 @@
 //! warm-paper scheme with derived tokens where DESIGN.md stops short.
 use crate::preferences;
 use eframe::egui::Color32;
-use std::sync::{
-    LazyLock,
-    atomic::{AtomicU8, Ordering},
-};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -95,12 +92,19 @@ fn light() -> Palette {
     }
 }
 
-static THEME: LazyLock<AtomicU8> = LazyLock::new(|| {
-    AtomicU8::new(match preferences::load("theme").trim() {
-        "light" => 1,
-        _ => 0,
-    })
-});
+static THEME: AtomicU8 = AtomicU8::new(Theme::Dark as u8);
+/// Set the startup theme (fed from [`crate::config::AppConfig`]).
+/// Defaults to dark until initialized.
+pub fn init(light: bool) {
+    THEME.store(
+        if light {
+            Theme::Light as u8
+        } else {
+            Theme::Dark as u8
+        },
+        Ordering::Relaxed,
+    );
+}
 
 pub fn current() -> Theme {
     if THEME.load(Ordering::Relaxed) == 1 {

@@ -25,7 +25,13 @@ fn capture() {
     let format = TextureFormat::Rgba8Unorm;
     let depth = TextureFormat::Depth24Plus;
     let mut renderer = egui_wgpu::Renderer::new(&d, format, Some(depth), 4, false);
-    let (mut app, gpu) = Atlas::new(&ctx, &d, format, &adapter);
+    let (mut app, gpu) = Atlas::new(
+        &ctx,
+        &d,
+        format,
+        &adapter,
+        std::env::var_os("PULSE_CPU").is_none(),
+    );
     renderer.callback_resources.insert(gpu);
     let phone = std::env::var("PULSE_PHONE").ok();
     let (w, h) = if let Some(size) = &phone {

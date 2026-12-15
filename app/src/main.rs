@@ -1,23 +1,14 @@
-mod exterior;
-mod locale;
-mod preferences;
-mod realism;
-mod theme;
-use locale::tr;
-mod camera;
-#[cfg(test)]
-mod capture;
-mod renderer;
-mod ui;
-
 use eframe::{egui, egui_wgpu};
+use pulse_atlas::{config::AppConfig, locale, theme, ui::Atlas};
 
 fn main() -> eframe::Result {
-    let verbose = std::env::args_os().any(|arg| arg == "--verbose");
-    pulse_atlas::init_logging(verbose);
+    let config = AppConfig::from_desktop();
+    locale::init(config.language);
+    theme::init(config.theme_light);
+    pulse_atlas::init_logging(config.verbose);
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
-        verbose,
+        verbose = config.verbose,
         "Pulse Atlas starting"
     );
     let mut options = eframe::NativeOptions {
@@ -42,15 +33,16 @@ fn main() -> eframe::Result {
         setup.instance_descriptor.backends = backend.with_env();
     }
     eframe::run_native(
-        tr("Pulse Atlas  ·  Cardiovascular Simulator"),
+        locale::tr("Pulse Atlas  ·  Cardiovascular Simulator"),
         options,
         Box::new(|cc| {
             let state = cc.wgpu_render_state.as_ref().expect("wgpu required");
-            let (app, gpu) = ui::Atlas::new(
+            let (app, gpu) = Atlas::new(
                 &cc.egui_ctx,
                 &state.device,
                 state.target_format,
                 &state.adapter,
+                config.cpu_particles,
             );
             state.renderer.write().callback_resources.insert(gpu);
             Ok(Box::new(app))

@@ -1,6 +1,21 @@
-//! Shared setup for the desktop binary (`pulse-atlas`) and the Android
-//! cdylib (`libpulse_atlas.so`). The desktop entry stays in `main.rs`; the
-//! Android entry point (`android_main`) is added under `#[cfg(target_os = "android")]`.
+//! Shared library for the desktop binary (`pulse-atlas`) and the Android
+//! cdylib (`libpulse_atlas.so`). The whole module tree lives here so both
+//! targets compile the same code; the desktop entry stays in `main.rs`, and
+//! the Android entry (`android_main`) is added below under
+//! `#[cfg(target_os = "android")]`.
+
+pub mod camera;
+pub mod config;
+pub mod exterior;
+pub mod locale;
+pub mod preferences;
+pub mod realism;
+pub mod renderer;
+pub mod theme;
+pub mod ui;
+
+#[cfg(test)]
+mod capture;
 
 /// Initialize logging.
 ///

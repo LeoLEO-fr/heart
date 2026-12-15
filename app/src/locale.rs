@@ -1,9 +1,6 @@
 //! Keep English keys stable for anatomy lookup and mesh export.
 use crate::preferences;
-use std::sync::{
-    LazyLock,
-    atomic::{AtomicU8, Ordering},
-};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 #[path = "greek.rs"]
 mod greek;
@@ -21,7 +18,7 @@ impl Language {
         (English, "English"),
         (Greek, "Ελληνικά"),
     ];
-    fn from_code(code: &str) -> Self {
+    pub(crate) fn from_code(code: &str) -> Self {
         match code.trim() {
             "en" => English,
             "el" => Greek,
@@ -36,20 +33,12 @@ impl Language {
         }
     }
 }
-static LANGUAGE: LazyLock<AtomicU8> = LazyLock::new(|| {
-    let lang = std::env::args_os()
-        .find_map(|arg| {
-            if arg == "--en" {
-                Some(English)
-            } else if arg == "--el" {
-                Some(Greek)
-            } else {
-                None
-            }
-        })
-        .unwrap_or_else(|| Language::from_code(&preferences::load("language")));
-    AtomicU8::new(lang as u8)
-});
+static LANGUAGE: AtomicU8 = AtomicU8::new(Russian as u8);
+/// Set the startup language (fed from [`crate::config::AppConfig`]).
+/// Defaults to Russian until initialized.
+pub fn init(lang: Language) {
+    LANGUAGE.store(lang as u8, Ordering::Relaxed);
+}
 pub fn current() -> Language {
     Language::CHOICES[LANGUAGE.load(Ordering::Relaxed) as usize].0
 }
