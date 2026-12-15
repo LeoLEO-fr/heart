@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 Phase: 1 of 4 (Measurement Baseline)
 Plan: 0 of TBD
 Status: Ready to plan
-Last activity: 2026-12-16 — Git pre-flight sync (merge of origin/main fc4b30d into local main; clean, no conflicts); GSD planning bootstrap
+Last activity: 2026-12-16 — Baseline verification gates green on HEAD e1947f0 (fmt/clippy/test all exit 0); 4 gsd-codebase-mapper agents running
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -45,6 +45,13 @@ Progress: [░░░░░░░░░░] 0%
 ### Pending Todos
 
 None yet.
+
+### Baseline (2026-12-16, HEAD e1947f0)
+
+- rustc/cargo 1.99.1, Linux 7.3.8-arch1-1, 12 cores, 31 GiB RAM
+- cargo fmt --all --check: exit 0
+- cargo clippy --locked --workspace --all-targets -- -D warnings: exit 0 (3.9 s incremental)
+- cargo test --locked --workspace: 28 passed, 0 failed, 1 ignored (capture test)
 
 ### Blockers/Concerns
 
