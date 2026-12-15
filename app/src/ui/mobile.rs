@@ -236,8 +236,7 @@ impl Atlas {
             }
         } else {
             let part = &self.anatomy.parts[self.selected];
-            let speed = simulation::blood::profile(part).0 / 29. * self.sim.params.velocity()
-                / simulation::Params::default().velocity();
+            let speed = self.flow_ratio(part);
             left(
                 ui,
                 r.min + vec2(12., 20.),
@@ -308,10 +307,7 @@ impl Atlas {
             }
         }
         if self.mode == 0 {
-            for (i, (key, d)) in [("Full body", 310.), ("Thorax", 62.), ("Heart", 29.)]
-                .into_iter()
-                .enumerate()
-            {
+            for (i, (key, d)) in VIEW_PRESETS.into_iter().enumerate() {
                 let rect = if short {
                     box_at(r.right_top() + vec2(-114., 4. + 46. * i as f32), 110., 42.)
                 } else {
@@ -325,10 +321,10 @@ impl Atlas {
                     ui,
                     rect,
                     tr(key),
-                    (self.camera.goal.distance - d).abs() < 0.1,
+                    preset_active(self.camera.goal.distance, d),
                 ) {
                     self.following = false;
-                    self.camera.goal = Pose::front(v(0., if d > 200. { -40. } else { 0.8 }, 0.), d);
+                    self.camera.goal = preset_goal(d);
                 }
             }
         }

@@ -259,9 +259,7 @@ impl Atlas {
                         tr("Flow"),
                         number(format!(
                             "{:.2}",
-                            simulation::blood::profile(&self.anatomy.parts[self.selected]).0 / 29.
-                                * self.sim.params.velocity()
-                                / simulation::Params::default().velocity()
+                            self.flow_ratio(&self.anatomy.parts[self.selected])
                         )),
                         tr("aortic reference")
                     ),
@@ -332,20 +330,15 @@ impl Atlas {
             }
             let mut x = 23.;
             if self.mode == 0 {
-                for (s, w, d) in [
-                    (tr("Full body"), 80., 310.),
-                    (tr("Thorax"), 72., 62.),
-                    (tr("Heart"), 66., 29.),
-                ] {
+                for ((s, d), w) in VIEW_PRESETS.into_iter().zip([80., 72., 66.]) {
                     if button(
                         ui,
                         box_at(r.left_bottom() + vec2(x, -50.), w, 30.),
-                        s,
-                        (self.camera.goal.distance - d).abs() < 0.1,
+                        tr(s),
+                        preset_active(self.camera.goal.distance, d),
                     ) {
                         self.following = false;
-                        self.camera.goal =
-                            Pose::front(v(0., if d > 200. { -40. } else { 0.8 }, 0.), d);
+                        self.camera.goal = preset_goal(d);
                     }
                     x += w + 5.;
                 }

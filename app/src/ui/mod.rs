@@ -23,6 +23,16 @@ const BODY: f32 = 13.5;
 const CAPTION: f32 = 11.5;
 const DISPLAY: f32 = 30.;
 const MODES: [&str; 3] = ["Anatomy", "Heart section", "Microscopy"];
+// Anatomy view presets shared by the desktop and compact layouts (name, camera distance).
+const VIEW_PRESETS: [(&str, f32); 3] = [("Full body", 310.), ("Thorax", 62.), ("Heart", 29.)];
+
+fn preset_goal(d: f32) -> Pose {
+    Pose::front(v(0., if d > 200. { -40. } else { 0.8 }, 0.), d)
+}
+
+fn preset_active(current: f32, d: f32) -> bool {
+    (current - d).abs() < 0.1
+}
 
 pub(crate) fn palette() -> Palette {
     theme::palette()
@@ -180,6 +190,10 @@ impl Atlas {
             },
             gpu,
         )
+    }
+    fn flow_ratio(&self, part: &an::Part) -> f32 {
+        simulation::blood::profile(part).0 / 29. * self.sim.params.velocity()
+            / simulation::Params::default().velocity()
     }
     fn home(mode: usize) -> Pose {
         match mode {
