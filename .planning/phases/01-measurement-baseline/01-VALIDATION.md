@@ -44,7 +44,7 @@ created: 2026-12-16
 | 01-01-2 | 01-01 | 1 | PERF-01, MEM-02 | T-1-02, T-1-03 | safe VmHWM/statm parsing (Option, no panic); prints `Peak RSS` | bench smoke | `cargo bench -p simulation --locked -- --sample-count 10` (stdout grep `Peak RSS`) | ❌ W0 | ⬜ pending |
 | 01-01-3 | 01-01 | 1 | PERF-01, MEM-02 | T-1-03 | atlas_build/mesh_vessels benches green; prints `Peak RSS`; zero unsafe | bench smoke | `cargo bench -p anatomy --locked -- --sample-count 10`; `cargo bench --workspace --locked -- --sample-count 10` | ❌ W0 | ⬜ pending |
 | 01-02-1 | 01-02 | 2 | VER-01 | T-2-02 | fmt/clippy/test green on execution-time HEAD | gate commands | `cargo fmt --all --check`; `cargo clippy --locked --workspace --all-targets -- -D warnings`; `cargo test --locked --workspace` | ✅ | ⬜ pending |
-| 01-02-2 | 01-02 | 2 | PERF-01, MEM-02 | T-2-01, T-2-03 | medians + peak RSS recorded; stdout captured to `target/baseline-capture/` | phase-gate bench | smoke: `cargo bench --workspace --locked -- --sample-count 10`; gate: `cargo bench --workspace --locked` (minutes) | ❌ W0 | ⬜ pending |
+| 01-02-2 | 01-02 | 2 | PERF-01, MEM-02 | T-2-01, T-2-03 | medians + peak RSS recorded; stdout captured to `target/baseline-capture/` (directory created by the task itself via mkdir -p — bench runs ordered LAST, after cargo clean) | phase-gate bench | smoke: `cargo bench --workspace --locked -- --sample-count 10`; gate: `cargo bench --workspace --locked` (minutes) | ✅ (task-created) | ⬜ pending |
 | 01-02-3 | 01-02 | 2 | PERF-01, MEM-02, VER-01 | T-2-01 | baseline artifact committed with numeric metrics + env metadata | doc check | `grep -c 'Peak RSS' .planning/baselines/phase1-baseline.md`; `git log -1 --name-only` | ✅ (infra) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
