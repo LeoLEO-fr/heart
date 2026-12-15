@@ -25,8 +25,8 @@ Establish a measured baseline, aggressively optimize the stable project on main 
 **Plans**: 2 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Criterion dev-dep + three bench targets (blood_init, cpu_particles, atlas_build/mesh_vessels) with safe VmHWM/statm memory helpers
-- [ ] 01-02-PLAN.md — Gate re-run on HEAD, measurement runs (bench latency, clean build time, binary size, peak RSS), committed baseline artifact with environment metadata
+- [x] 01-01-PLAN.md — Criterion dev-dep + three bench targets (blood_init, cpu_particles, atlas_build/mesh_vessels) with safe VmHWM/statm memory helpers
+- [x] 01-02-PLAN.md — Gate re-run on HEAD, measurement runs (bench latency, clean build time, binary size, peak RSS), committed baseline artifact with environment metadata
 
 ### Phase 2: Aggressive Safe Optimization
 **Goal**: Measurable performance/memory improvements land on main with technical justification per change.
