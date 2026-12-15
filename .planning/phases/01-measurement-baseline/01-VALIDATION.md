@@ -30,7 +30,7 @@ created: 2026-12-16
 - **After every task commit:** Run `cargo test --locked --workspace`
 - **After every plan wave:** Run `cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace`
 - **Before `/gsd-verify-work`:** Full suite must be green
-- **Max feedback latency:** 1 seconds
+- **Max feedback latency:** ~60 seconds
 
 ---
 
