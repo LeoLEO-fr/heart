@@ -32,6 +32,16 @@ Deliver measurable performance/memory improvements on `main` with a written tech
 - **D-09:** Concurrency: investigate parallelism only where safe and beneficial; avoid introducing unnecessary synchronization; evaluate async overhead.
 - **D-10:** Gates after every change group: `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` (VER-01). Cargo.lock committed with dependency changes; `--locked` everywhere.
 
+
+### Orchestrator decisions (autonomous, locking research open questions)
+- **D-11:** Route-table restructuring — PROCEED, gated. The memory payoff is measurable (route entries 3,030,740 B → ~10 KB, 99.7%; bench `Segment bytes` constant must drop). Correctness gated by capture parity (0.001 tolerance) + model tests (5.04 L/min, 120/80 mmHg). The tracer core encoding change is acceptable ONLY under the parity gate; if any gate fails → `git revert` + documented negative result. GPU latency is unmeasurable with the CPU-only harness — justify on memory, report honestly.
+- **D-12:** std::thread parallel CPU-fallback advance — MEASURE FIRST via microbench; adopt only if the bench improves; otherwise document the negative result. CPU-fallback path only (`PULSE_CPU=1`, `compute.is_none()` gating).
+- **D-13:** Model-rebuild strategy — MEMOIZATION ONLY (cache parsed GLB / texture decode). No pre-build (hurts Android cold start, parallel-session concern), no background thread (sync complexity). Measurable via atlas_build/mesh_vessels bench + rebuild-path observation.
+- **D-14:** `strip = true` in `[profile.release]` — ENABLE, but report BOTH stripped and unstripped binary sizes honestly (the Phase 1 baseline is "not stripped", 79,855,568 B). BUILD-01 justified; metric meaning preserved via dual reporting.
+- **D-15:** Dependencies — NO additions without written measurement justification (D-06). rayon NOT adopted by default (research: zero unused direct deps; audit doc with grep evidence is the DEP-01 deliverable).
+- **D-16:** Pre-existing unsafe whitelist — `app/src/ui/mobile.rs:19` (iOS safe-area via raw window handle) and `app/src/lib.rs:63` (`#[unsafe(no_mangle)]` export) are platform-boundary code owned by the parallel iOS/Android port sessions. Phase 2 introduces ZERO new unsafe and does NOT touch these two sites; the SAFETY-01 grep gate whitelists exactly these (documented in the audit). Do not rebase/force-push over parallel-session work.
+- **D-17:** Build environment — record the hidden global rustflags (`~/.cargo/config.toml`: `target-cpu=native`, `code-model=small`) in all baseline/environment metadata so before/after comparisons are honest; release profile is otherwise stock (opt-level=3, LTO off).
+
 ### The agent's discretion
 - Which optimization groups to pursue and in what order, based on research + measured impact. Prioritize measurable engineering improvement over diff size or commit count.
 
