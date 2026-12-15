@@ -17,7 +17,6 @@ pub enum Kind {
     Vein,
     Bed,
     Transit,
-    Body,
 }
 use Kind::*;
 #[derive(Clone)]
