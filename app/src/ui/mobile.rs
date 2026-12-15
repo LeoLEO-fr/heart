@@ -29,6 +29,7 @@ pub(super) fn insets(frame: &eframe::Frame, zoom: f32) -> Margin {
 
 impl Atlas {
     pub(super) fn compact_layout(&mut self, ui: &mut Ui, all: Rect, dt: f32) {
+        let pal = palette();
         let flow = self.sim.tick(dt);
         self.guide.advance(&self.blood.segments, flow);
         if self.presentation {
@@ -59,12 +60,20 @@ impl Atlas {
                 i == self.mode
             };
             let res = hit(ui, r, ("mobile", i)).on_hover_text(tr(name));
-            tile(ui, r.shrink(4.), if active { ACTIVE } else { TILE });
+            tile(
+                ui,
+                r.shrink(4.),
+                if active { pal.active } else { pal.panel },
+            );
             icon(
                 ui,
                 r.center(),
                 glyph,
-                if active || i == 3 { TEAL } else { WHITE },
+                if active || i == 3 {
+                    pal.accent
+                } else {
+                    pal.text
+                },
             );
             if res.clicked() {
                 match i {
@@ -159,14 +168,14 @@ impl Atlas {
         if ecg.width() >= 620. && ecg.height() >= 120. {
             self.monitor(ui, ecg);
         } else {
-            line(ui, ecg.left_top(), ecg.right_top(), EDGE);
-            left(ui, ecg.min + vec2(10., 15.), tr("ECG"), 14., WHITE);
+            line(ui, ecg.left_top(), ecg.right_top(), pal.edge);
+            left(ui, ecg.min + vec2(10., 15.), tr("ECG"), 14., pal.text);
             left(
                 ui,
                 ecg.min + vec2(10., 35.),
                 format!("{:.0} {}", self.sim.params.hr, tr("bpm")),
                 12.,
-                TEAL,
+                pal.accent,
             );
             let trace = Rect::from_min_max(ecg.min + vec2(94., 4.), ecg.max - vec2(10., 23.));
             self.waveform(ui, trace);
@@ -176,7 +185,11 @@ impl Atlas {
                     ecg.min + vec2(10., 60.),
                     tr(if self.sim.paused { "PAUSED" } else { "LIVE" }),
                     12.,
-                    if self.sim.paused { SUB } else { TEAL },
+                    if self.sim.paused {
+                        pal.muted
+                    } else {
+                        pal.accent
+                    },
                 );
             }
             txt(
@@ -185,12 +198,13 @@ impl Atlas {
                 Align2::CENTER_CENTER,
                 tr("Educational ECG approximation  ·  Non-diagnostic"),
                 11.,
-                SUB,
+                pal.muted,
             );
         }
     }
 
     fn compact_overlay(&mut self, ui: &Ui, r: Rect, scene: Rect) {
+        let pal = palette();
         let short = r.height() < 390. && r.width() >= 500.;
         let third = (r.width() - 16.) / 3.;
         if self.mode != 2 {
@@ -225,7 +239,7 @@ impl Atlas {
                     tr("aortic reference")
                 ),
                 13.,
-                TEAL,
+                pal.accent,
             );
             let vp = self.camera.now.vp(scene);
             if let (Some(a), Some(b)) =
@@ -235,7 +249,7 @@ impl Atlas {
                 ui.painter().arrow(
                     r.right_top() - vec2(42., 30.) - delta,
                     2. * delta,
-                    (2., TEAL),
+                    (2., pal.accent),
                 );
             }
         }
@@ -253,18 +267,18 @@ impl Atlas {
             let name = tr(&p.name);
             let name_width = ui
                 .painter()
-                .layout_no_wrap(name.into(), FontId::proportional(13.), TEAL)
+                .layout_no_wrap(name.into(), FontId::proportional(13.), pal.accent)
                 .size()
                 .x;
             let response = hit(ui, rect, "mobile-selection");
-            tile(ui, rect, ACTIVE);
+            tile(ui, rect, pal.active);
             txt(
                 ui,
                 rect.center() + vec2(6., 0.),
                 Align2::CENTER_CENTER,
                 name,
                 13. * ((rect.width() - 36.) / name_width).min(1.),
-                TEAL,
+                pal.accent,
             );
             if response.clicked() {
                 self.controls = true;
@@ -272,7 +286,7 @@ impl Atlas {
             ui.painter().circle_filled(
                 rect.left_center() + vec2(12., 0.),
                 4.,
-                if p.oxygen > 0.5 { RED } else { BLUE },
+                if p.oxygen > 0.5 { pal.coral } else { pal.blue },
             );
             if let Some(pt) = screen(
                 self.camera.now.vp(scene),
@@ -281,7 +295,7 @@ impl Atlas {
             ) && self.mode != 2
                 && scene.shrink(12.).contains(pt)
             {
-                ui.painter().circle_stroke(pt, 7., (1.5, TEAL));
+                ui.painter().circle_stroke(pt, 7., (1.5, pal.accent));
             }
         }
         if self.mode == 0 {

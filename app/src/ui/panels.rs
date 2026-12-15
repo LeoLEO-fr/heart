@@ -470,6 +470,7 @@ impl Atlas {
     }
 
     pub(super) fn waveform(&self, ui: &Ui, chart: Rect) {
+        let pal = palette();
         tile(ui, chart, pal.chart);
         let scale = self.history as f32;
         for i in 1..self.history * 10 {
