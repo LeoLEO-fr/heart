@@ -4,6 +4,10 @@ version = "0.1.8"
 edition = "2024"
 license.workspace = true
 
+[lib]
+name = "pulse_atlas"
+crate-type = ["cdylib", "lib"]
+
 [dependencies]
 gltf = {version="1.4",default-features=false,features=["utils"]}
 image = {version="0.25",default-features=false,features=["jpeg"]}
@@ -11,10 +15,21 @@ anatomy = {path="../anatomy"}
 simulation = {path="../simulation"}
 glam.workspace = true
 bytemuck.workspace = true
-eframe = {version="0.31", default-features=false, features=["wgpu","default_fonts","x11","wayland"]}
 wgpu = {version="24", default-features=false, features=["wgsl"]}
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+# Desktop windowing backends — unchanged from the pre-Android baseline.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = {version="0.31", default-features=false, features=["wgpu","default_fonts","x11","wayland"]}
+
+# Android: NativeActivity backend, glue entry types (winit re-export of
+# android-activity 0.6), logcat logging. Desktop features stay untouched.
+[target.'cfg(target_os = "android")'.dependencies]
+eframe = {version="0.31", default-features=false, features=["wgpu","default_fonts","android-native-activity"]}
+winit = "0.30"
+tracing-android = "0.2"
+
 [dev-dependencies]
 pollster="0.4"
 png="0.17"
