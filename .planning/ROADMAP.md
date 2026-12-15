@@ -38,7 +38,14 @@ Plans:
   3. Model tests (5.04 L/min, 120/80 mmHg) still pass unchanged
   4. Capture tests (GPU vs CPU) pass where run
   5. fmt/clippy/test gates green at phase end
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Reserve-driven allocation reduction in blood_init/atlas_build/mesh_vessels paths + CPU/GPU constant-sync & Cell::advance edge-case tests + phase validation map
+- [ ] 02-02-PLAN.md — Routes→route-table restructuring (3,030,740 B → ~10 KB), atomic CPU/GPU contract edit, gated by capture parity + model tests, revert on failure (D-11)
+- [ ] 02-03-PLAN.md — Memoized GLB parse/mesh decode/texture decode (OnceLock, D-13) + app asset_decode bench before/after
+- [ ] 02-04-PLAN.md — std::thread parallel CPU-fallback advance, measure-first (D-12): adopt only on measured improvement, else documented negative result
+- [ ] 02-05-PLAN.md — Dependency audit doc (DEP-01) + release-profile lever evaluation with strip=true dual reporting (BUILD-01) + phase-end gate/bench comparison record
 
 ### Phase 3: Final Verification & Report
 **Goal**: main is stable, verified, and the mission report can be produced from measured data.
