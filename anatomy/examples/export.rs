@@ -10,6 +10,9 @@ fn write_obj(a: &Atlas, path: &Path, meshes: &[Mesh]) -> Result<()> {
         writer,
         "# Pulse Atlas, centimetres, +Y superior\nmtllib atlas.mtl"
     )?;
+    let names: Vec<_> = (0..a.parts.len())
+        .map(|i| a.label(i, |s| s).replace(" · ", "_").replace('#', ""))
+        .collect();
     let mut base = 1;
     for m in meshes {
         for v in &m.vertices {
@@ -22,14 +25,14 @@ fn write_obj(a: &Atlas, path: &Path, meshes: &[Mesh]) -> Result<()> {
             let material = v.position[3] as u32;
             let id = v.meta[0] as usize;
             let (name, mat) = match material {
-                5 => (&a.parts[id].name[..], "Lung"),
+                5 => (&names[id][..], "Lung"),
                 6 => ("Reference", "Reference"),
                 7 => ("Erythrocyte", "Rich"),
                 8.. => ("Lumen", "Muscle"),
                 1 | 3 => ("Myocardium", "Muscle"),
-                4 => (&a.parts[id].name[..], "Valve"),
+                4 => (&names[id][..], "Valve"),
                 _ => (
-                    &a.parts[id].name[..],
+                    &names[id][..],
                     if v.normal[3] > 0.5 { "Rich" } else { "Poor" },
                 ),
             };

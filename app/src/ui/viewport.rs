@@ -13,6 +13,18 @@ impl Atlas {
     pub(super) fn toggle_follow(&mut self) {
         self.following = !self.following;
         if self.following {
+            let id = match self.selected {
+                an::LV | an::AORTIC => self.anatomy.systemic[0][0],
+                an::RV | an::PULMONIC => self.anatomy.pulmonary[0][0],
+                an::RA | an::TRICUSPID => *self.anatomy.systemic[0].last().unwrap(),
+                an::LA | an::MITRAL => *self.anatomy.pulmonary[0].last().unwrap(),
+                an::LEFT_LUNG | an::RIGHT_LUNG => self
+                    .anatomy
+                    .ipsilateral("Alveolar capillaries", self.selected)
+                    .unwrap(),
+                id => id,
+            };
+            self.guide = self.blood.guide_at(id).unwrap_or(self.blood.seeds[0]);
             self.mode = 0;
             self.circuit = 0;
             self.isolate = false;
@@ -239,7 +251,7 @@ impl Atlas {
                 left(
                     ui,
                     r.min + vec2(23., 30.),
-                    tr(&self.anatomy.parts[self.selected].name),
+                    self.anatomy.label(self.selected, tr),
                     TITLE,
                     pal.text,
                 );
@@ -276,7 +288,7 @@ impl Atlas {
                 left(
                     ui,
                     pt + vec2(17., 0.),
-                    tr(&self.anatomy.parts[self.selected].name),
+                    self.anatomy.label(self.selected, tr),
                     BODY,
                     pal.text,
                 );
@@ -435,7 +447,7 @@ impl Atlas {
                     0.65,
                 ),
                 (Some(an::LV), 1., 0.34),
-                (self.anatomy.unique("Abdominal aorta"), 1., 0.48),
+                (self.anatomy.named("Abdominal aorta").last(), 1., 0.48),
             ]
         } else {
             vec![
@@ -466,7 +478,7 @@ impl Atlas {
                 r.right() - if h > 0.58 { 65. } else { 25. }
             };
             let layout = ui.painter().layout_no_wrap(
-                tr(&part.name).to_owned(),
+                self.anatomy.label(id, tr),
                 FontId::proportional(if r.width() < 830. { BODY } else { SECTION }),
                 pal.text,
             );

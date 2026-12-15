@@ -27,7 +27,17 @@ fn topology_and_exchange() {
                     beds += 1
                 }
             }
-            assert_eq!(beds, 1);
+            let serial_beds = route.iter().any(|&id| {
+                matches!(
+                    a.parts[id].name.as_str(),
+                    "Hepatic portal vein" | "Glomerular capillaries"
+                )
+            });
+            assert_eq!(beds, if serial_beds { 2 } else { 1 });
+            assert_eq!(
+                route.iter().filter(|&&id| a.parts[id].gas_exchange).count(),
+                1
+            );
             assert_eq!(o, 1. - oxygen);
             assert_eq!(last, a.parts[to].center);
         }
@@ -102,6 +112,7 @@ fn names_and_sides_are_explicit() {
         "Descending aorta",
         "Azygos vein",
         "Thoracic aorta",
+        "Abdominal aorta",
         "Lobar artery",
         "Lobar vein",
     ] {
@@ -113,7 +124,6 @@ fn names_and_sides_are_explicit() {
         "Pulmonary trunk",
         "Left superior pulmonary vein",
         "Left pulmonary artery",
-        "Abdominal aorta",
     ] {
         assert!(a.unique(name).is_some(), "{name}");
     }
@@ -152,4 +162,128 @@ fn cutaway_keeps_chambers_and_valves_across_shells() {
                 .any(|v| v.meta[0] == id as f32 && v.position[3] == material)
         );
     }
+}
+
+#[test]
+fn one_connected_circulation_with_unique_selectable_names() {
+    let a = Atlas::build();
+    let mut names = std::collections::HashSet::new();
+    for (id, p) in a.parts.iter().enumerate() {
+        let label = a.label(id, |s| s);
+        assert!(names.insert(label.clone()), "Duplicate label: {label}");
+        if p.vessel() {
+            assert!(!a.links[id].upstream.is_empty(), "{label}");
+            assert!(!a.links[id].downstream.is_empty(), "{label}");
+        }
+    }
+    // Reachable both from and back to LV implies strong connectivity.
+    for reverse in [false, true] {
+        let mut seen = vec![false; a.parts.len()];
+        let mut queue = vec![LV];
+        while let Some(id) = queue.pop() {
+            if std::mem::replace(&mut seen[id], true) {
+                continue;
+            }
+            let link = &a.links[id];
+            queue.extend(if reverse {
+                &link.upstream
+            } else {
+                &link.downstream
+            });
+        }
+        for (i, p) in a.parts.iter().enumerate() {
+            assert_eq!(seen[i], p.vessel() || i < 8, "{}", a.label(i, |s| s));
+        }
+    }
+    assert_eq!(a.links[LV].downstream, [AORTIC]);
+    assert_eq!(a.links[RA].downstream, [TRICUSPID]);
+    assert_eq!(a.links[RV].downstream, [PULMONIC]);
+    assert_eq!(a.links[LA].downstream, [MITRAL]);
+}
+
+#[test]
+fn portal_and_regional_drainage() {
+    let a = Atlas::build();
+    for chain in [
+        &[
+            "Jejunal veins",
+            "Superior mesenteric vein",
+            "Hepatic portal vein",
+            "Hepatic sinusoids",
+            "Hepatic vein",
+        ][..],
+        &[
+            "Left colic vein",
+            "Inferior mesenteric vein",
+            "Splenic vein",
+            "Hepatic portal vein",
+        ],
+        &[
+            "Aortic root",
+            "Left coronary artery",
+            "Anterior interventricular artery",
+        ],
+        &[
+            "Vertebral artery",
+            "Basilar artery",
+            "Posterior cerebral artery",
+        ],
+        &[
+            "External iliac artery",
+            "Femoral artery",
+            "Femoral artery",
+            "Popliteal artery",
+        ],
+        &[
+            "Dorsal digital vein of foot",
+            "Dorsal metatarsal vein",
+            "Dorsal venous arch of foot",
+        ],
+        &[
+            "Palmar digital vein",
+            "Deep palmar venous arch",
+            "Radial vein",
+        ],
+    ] {
+        assert!(
+            a.systemic
+                .iter()
+                .any(|route| route.windows(chain.len()).any(|ids| {
+                    ids.iter()
+                        .map(|&id| a.parts[id].name.as_str())
+                        .eq(chain.iter().copied())
+                })),
+            "Missing pathway {chain:?}"
+        );
+    }
+    assert_eq!(
+        a.links[a.unique("Basilar artery").unwrap()].upstream.len(),
+        2
+    );
+}
+
+#[test]
+fn serial_beds_and_collaterals_use_shared_connections() {
+    let a = Atlas::build();
+    for id in a.named("Glomerular capillaries") {
+        assert_eq!(a.parts[a.links[id].upstream[0]].name, "Afferent arteriole");
+        assert_eq!(
+            a.parts[a.links[id].downstream[0]].name,
+            "Efferent arteriole"
+        );
+        assert_eq!(a.parts[id].oxygen_at(1.), 1.);
+    }
+    assert_eq!(a.named("Glomerular capillaries").count(), 10);
+    for (name, n) in [
+        ("Anterior communicating artery", 1),
+        ("Posterior communicating artery", 2),
+    ] {
+        assert_eq!(a.named(name).count(), n);
+        for id in a.named(name) {
+            let distal = a.links[id].downstream[0];
+            assert_eq!(a.links[distal].upstream.len(), 2);
+        }
+    }
+    assert_eq!(a.named("Intercostal artery").count(), 22);
+    assert_eq!(a.named("Segmental pulmonary artery").count(), 20);
 }

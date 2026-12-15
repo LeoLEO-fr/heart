@@ -1,5 +1,6 @@
 //! Keep English keys stable for anatomy lookup and mesh export.
 use crate::preferences;
+pub use anatomy::vessel;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 #[path = "greek.rs"]
@@ -149,116 +150,56 @@ fn russian(key: &str) -> &str {
             "Вены соединяются в более крупные сосуды и под низким давлением возвращают бедную кислородом кровь к сердцу."
         }
         "Tissue capillaries → right atrium" => "Капилляры тканей → правое предсердие",
-        "Aorta" => "Аорта",
         "The largest artery receives the left ventricle’s stroke volume. Its elastic wall stretches during ejection and recoils during relaxation." => {
             "Крупнейшая артерия принимает кровь из левого желудочка. Её упругая стенка растягивается при выбросе крови и возвращается к исходной форме в диастолу."
         }
         "Aortic valve → aortic arch" => "Аортальный клапан → дуга аорты",
-        "Aortic arch" => "Дуга аорты",
         "The arch curves over the left main bronchus. Its branches supply the head, neck and arms." => {
             "Проходит над левым главным бронхом. Её ветви снабжают кровью голову, шею и руки."
         }
         "Ascending → descending aorta" => "Восходящая аорта → нисходящая аорта",
-        "Superior vena cava" => "Верхняя полая вена",
         "This wide vein drains the upper body, including the head and arms. It enters the right atrium from above." => {
             "Собирает кровь из верхней части тела, включая голову и руки. Впадает в правое предсердие сверху."
         }
         "Brachiocephalic veins → right atrium" => "Плечеголовные вены → правое предсердие",
-        "Inferior vena cava" => "Нижняя полая вена",
         "The main return vessel below the diaphragm collects blood from the abdomen, pelvis and legs." => {
             "Собирает кровь из органов брюшной полости, таза и нижних конечностей и проводит её через диафрагму к сердцу."
         }
         "Iliac veins → right atrium" => "Подвздошные вены → правое предсердие",
-        "Pulmonary trunk" => "Лёгочный ствол",
         "This short vessel leaves the right ventricle and divides into the two pulmonary arteries. It carries oxygen-poor blood." => {
             "Выходит из правого желудочка и делится на две лёгочные артерии. Несёт бедную кислородом кровь."
         }
         "Pulmonary valve → lung arteries" => "Клапан лёгочного ствола → лёгочные артерии",
-        "Common carotid artery" => "Общая сонная артерия",
         "A paired artery in the neck. Its internal and external branches supply the brain and the face." => {
             "Парная артерия шеи. Её внутренняя и наружная ветви снабжают кровью головной мозг и ткани лица."
         }
         "Aortic branches → head and neck" => "Ветви аорты → голова и шея",
-        "Left coronary artery" => "Левая коронарная артерия",
-        "Right coronary artery" => "Правая коронарная артерия",
         "Arises near the aortic root and feeds the heart muscle itself. These branches lie along the outer surface." => {
             "Отходит от корня аорты и питает сердечную мышцу. Ветви проходят по поверхности сердца."
         }
         "Aortic root → myocardium" => "Корень аорты → миокард",
-        "Coronary sinus" => "Венечный синус",
         "Collects blood from the heart muscle into a common venous channel on the posterior heart." => {
             "На задней поверхности сердца собирает венозную кровь из сердечной мышцы и направляет её в правое предсердие."
         }
         "Cardiac veins → right atrium" => "Вены сердца → правое предсердие",
-        "Renal artery" => "Почечная артерия",
         "A paired branch of the abdominal aorta that supplies a kidney for oxygen delivery and filtration." => {
             "Парная ветвь брюшной аорты. Доставляет кровь в почку для фильтрации и снабжения тканей кислородом."
         }
         "Abdominal aorta → kidney" => "Брюшная аорта → почка",
-        "Femoral artery" => "Бедренная артерия",
         "A major continuation of the external iliac artery into the thigh. Its branches supply muscles of the lower limb." => {
             "Продолжение наружной подвздошной артерии на бедре. Её ветви снабжают кровью мышцы нижней конечности."
         }
         "Iliac artery → lower limb" => "Подвздошная артерия → нижняя конечность",
-        "Pulmonary arteriole" => "Лёгочная артериола",
-        "Pulmonary venule" => "Лёгочная венула",
-        "Arteriole" => "Артериола",
-        "Venule" => "Венула",
-        "Alveolar capillaries" => "Капилляры альвеол",
-        "Tissue capillaries" => "Капилляры тканей",
-        "Distal aortic arch" => "Дистальная часть дуги аорты",
-        "Descending aorta" => "Нисходящая аорта",
-        "Azygos vein" => "Непарная вена",
-        "Intercostal artery" => "Межрёберная артерия",
-        "Intercostal vein" => "Межрёберная вена",
-        "Thoracic aorta" => "Грудная аорта",
-        "Abdominal aorta" => "Брюшная аорта",
-        "Lumbar artery" => "Поясничная артерия",
-        "Lumbar vein" => "Поясничная вена",
-        "Right pulmonary artery" => "Правая лёгочная артерия",
-        "Right superior pulmonary vein" => "Правая верхняя лёгочная вена",
-        "Right inferior pulmonary vein" => "Правая нижняя лёгочная вена",
-        "Left pulmonary artery" => "Левая лёгочная артерия",
-        "Left superior pulmonary vein" => "Левая верхняя лёгочная вена",
-        "Left inferior pulmonary vein" => "Левая нижняя лёгочная вена",
-        "Lobar artery" => "Долевая артерия",
-        "Lobar vein" => "Долевая вена",
-        "Brachiocephalic trunk" => "Плечеголовной ствол",
-        "Right brachiocephalic vein" => "Правая плечеголовная вена",
-        "Left brachiocephalic vein" => "Левая плечеголовная вена",
-        "Internal jugular vein" => "Внутренняя яремная вена",
         "Cranial artery" => "Артерия головы",
         "Cranial vein" => "Вена головы",
-        "Facial artery" => "Лицевая артерия",
-        "Facial vein" => "Лицевая вена",
-        "Subclavian artery" => "Подключичная артерия",
-        "Subclavian vein" => "Подключичная вена",
-        "Axillary artery" => "Подмышечная артерия",
-        "Axillary vein" => "Подмышечная вена",
-        "Deep brachial artery" => "Глубокая артерия плеча",
-        "Deep brachial vein" => "Глубокая вена плеча",
-        "Brachial artery" => "Плечевая артерия",
-        "Brachial vein" => "Плечевая вена",
-        "Ulnar artery" => "Локтевая артерия",
-        "Ulnar vein" => "Локтевая вена",
-        "Radial artery" => "Лучевая артерия",
-        "Radial vein" => "Лучевая вена",
         "Digital artery" => "Пальцевая артерия",
         "Digital vein" => "Пальцевая вена",
-        "Fingertip capillaries" => "Капилляры кончиков пальцев",
-        "Renal vein" => "Почечная вена",
         "Iliac artery" => "Подвздошная артерия",
         "Iliac vein" => "Подвздошная вена",
-        "Deep femoral artery" => "Глубокая артерия бедра",
-        "Deep femoral vein" => "Глубокая вена бедра",
-        "Femoral vein" => "Бедренная вена",
         "Tibial artery" => "Большеберцовая артерия",
         "Tibial vein" => "Большеберцовая вена",
-        "Small cardiac vein" => "Малая вена сердца",
-        "Great cardiac vein" => "Большая вена сердца",
         "Coronary branch" => "Коронарная ветвь",
         "Cardiac vein" => "Вена сердца",
-        "Myocardial capillaries" => "Капилляры миокарда",
         "Left ventricular outflow" => "Выход из левого желудочка",
         "Right ventricular outflow" => "Выход из правого желудочка",
         "Right ventricular inflow" => "Приток в правый желудочек",
@@ -347,7 +288,34 @@ fn russian(key: &str) -> &str {
         "Flow" => "Поток",
         "aortic reference" => "от исходного в аорте",
         "tracers" => "расчёт частиц",
-        _ => key,
+        "Right" => "Справа",
+        "Left" => "Слева",
+        "Superior lobe" => "Верхняя доля",
+        "Middle lobe" => "Средняя доля",
+        "Inferior lobe" => "Нижняя доля",
+        "Superior segment" => "Верхний сегмент",
+        "Anterosuperior segment" => "Передневерхний сегмент",
+        "Anteroinferior segment" => "Передненижний сегмент",
+        "Inferior segment" => "Нижний сегмент",
+        "Posterior segment" => "Задний сегмент",
+        "Fluid filters into the nephron while blood cells continue into the efferent arteriole." => {
+            "Жидкость фильтруется в нефрон, а клетки крови поступают в выносящую артериолу."
+        }
+        "Afferent arteriole → efferent arteriole" => "Приносящая артериола → выносящая артериола",
+        "Search anatomy" => "Поиск по анатомии",
+        "Name or Latin term" => "Название или латинский термин",
+        "No matches" => "Ничего не найдено",
+        "Blood enters from" => "Кровь поступает из",
+        "Blood flows to" => "Кровь направляется в",
+        "Blood from the digestive organs and spleen crosses a second capillary bed in the liver." => {
+            "Кровь от органов пищеварения и селезёнки проходит через вторую капиллярную сеть в печени."
+        }
+        "Digestive organs → liver sinusoids" => "Органы пищеварения → синусоиды печени",
+        "These liver channels receive blood from the hepatic artery and portal vein. Both routes drain into hepatic veins." => {
+            "В эти каналы поступает кровь из печёночной артерии и воротной вены. Оба пути ведут в печёночные вены."
+        }
+        "Liver → hepatic veins" => "Печень → печёночные вены",
+        _ => vessel(key).map_or(key, |t| t.russian),
     }
 }
 #[cfg(test)]
@@ -379,4 +347,21 @@ fn language_switch_changes_live_labels_and_persists() {
     assert_eq!(tr("Graphics quality"), "Качество графики");
     assert_eq!(number("1.25".into()), "1,25");
     assert_eq!(preferences::load("language"), "ru");
+}
+
+#[test]
+fn vessel_glossary_covers_all_labels() {
+    let a = anatomy::Atlas::build();
+    for translate in [russian as fn(&str) -> &str, greek::translate] {
+        let mut labels = std::collections::HashSet::new();
+        for (i, p) in a.parts.iter().enumerate().filter(|(_, p)| p.vessel()) {
+            assert!(
+                vessel(&p.name).is_some_and(|t| !t.latin.is_empty()),
+                "{}",
+                p.name
+            );
+            let name = a.label(i, translate);
+            assert!(labels.insert(name.clone()), "{name}");
+        }
+    }
 }

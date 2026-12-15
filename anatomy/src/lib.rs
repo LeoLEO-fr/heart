@@ -1,9 +1,13 @@
 //! Coordinates are centimetres. +X is patient left, +Y superior, +Z anterior.
+mod graph;
+pub use graph::Connections;
 mod mesh;
 mod network;
+mod terms;
 use glam::Vec3;
 pub use glam::vec3 as v;
 pub use mesh::{Mesh, Vertex};
+pub use terms::{VesselTerm, vessel};
 pub type Id = usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,12 +26,16 @@ pub enum Kind {
 use Kind::*;
 #[derive(Clone)]
 pub struct Part {
+    /// Anatomical term shared by homologous structures.
     pub name: String,
+    pub side: &'static str,
+    pub code: &'static str,
     pub info: &'static str,
     pub direction: &'static str,
     pub kind: Kind,
     pub circuit: u8,
     pub oxygen: f32,
+    pub gas_exchange: bool,
     pub center: Vec3,
     pub axes: Vec3,
     pub points: Vec<Vec3>,
@@ -39,8 +47,8 @@ impl Part {
         matches!(self.kind, Artery | Vein | Bed)
     }
     pub fn oxygen_at(&self, t: f32) -> f32 {
-        if self.kind == Bed {
-            self.oxygen + (1. - 2. * self.oxygen) * t
+        if self.gas_exchange {
+            self.oxygen + (if self.circuit == 2 { 1. } else { 0. } - self.oxygen) * t
         } else {
             self.oxygen
         }
@@ -49,6 +57,7 @@ impl Part {
 #[derive(Default)]
 pub struct Atlas {
     pub parts: Vec<Part>,
+    pub links: Vec<Connections>,
     pub systemic: Vec<Vec<Id>>,
     pub pulmonary: Vec<Vec<Id>>,
 }
@@ -62,7 +71,7 @@ pub const PULMONIC: usize = 6;
 pub const AORTIC: usize = 7;
 pub const RIGHT_LUNG: usize = 8;
 pub const LEFT_LUNG: usize = 9;
-pub const AORTA: usize = 10;
+pub const AORTA: usize = 11;
 
 impl Atlas {
     pub fn build() -> Self {
@@ -171,11 +180,14 @@ impl Atlas {
         ] {
             a.parts.push(Part {
                 name: name.into(),
+                side: "",
+                code: "",
                 info,
                 direction,
                 kind,
                 circuit,
                 oxygen,
+                gas_exchange: false,
                 center,
                 axes,
                 points: vec![],
@@ -184,9 +196,10 @@ impl Atlas {
             })
         }
         a.network();
+        a.index_routes();
         a
     }
-    /// Paired vessels and branches share display names. IDs identify individual parts.
+    /// Look up an anatomical term across sides and subdivisions.
     pub fn named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = Id> + 'a {
         self.parts
             .iter()

@@ -52,8 +52,8 @@ On first launch, CPU rendering or up to two available CPU threads selects Low. T
 ## Explore
 
 1. **Anatomy** opens on the thorax in anterior view. The patient's right is on the viewer's left. Choose Full body, Thorax, or Heart, or drag to orbit, right/middle-drag to pan and scroll to zoom. The target button recenters. The callout button hides labels.
-2. Click a vessel, organ or label to inspect it. Double-click to focus. The Anatomy menu lists a representative of each named structure. Repeated branches can be selected individually in the viewport. The side panel scrolls on short displays.
-3. **Systemic** or **Pulmonary** emphasizes a circuit. **Isolate** hides the other circuit. **Combined** restores both. **Follow flow** tracks one circulating tracer through both loops. Drag to stop following.
+2. Click a vessel, organ or label to inspect it. Double-click to focus. Open the selected name under **Anatomy** to search the complete list. Try `left radial`, `LAD` or `vena portae`. Use **Blood enters from** and **Blood flows to** to step along the connections. The side panel scrolls on short displays.
+3. **Systemic** or **Pulmonary** emphasizes a circuit. **Isolate** hides the other circuit. **Combined** restores both. **Follow flow** starts a tracer in the selected vessel and tracks it through both loops. Drag to stop following.
 4. **Heart section** exposes the chambers, moving valves and support cords. Select a label, slow time, and compare valve motion with the ECG. Try the Cells toggle for a clearer view of the chamber lining.
 5. Select a vessel and choose **Microscopy**. The cutaway uses its oxygen state, velocity profile, and diameter multiplier. The arrow shows the projected downstream direction. Try Alveolar capillaries and Tissue capillaries to compare oxygen gain and loss. Locate vessel returns to the anatomical location.
 6. **More** reveals linked controls and reference pressures. Adjusting cardiac output changes stroke volume at the current heart rate. Adjusting velocity changes vessel caliber. The circular arrow resets physiology and particles. Space pauses or resumes. F toggles presentation mode and Escape exits presentation or tracking.
@@ -83,6 +83,20 @@ Run `cargo run --release --locked -p simulation --example performance` to measur
 On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section / Τομή καρδιάς) uses the dedicated [Grab3D Human Heart Cutaway](https://grab3d.com/models/anatomy/human-heart-cutaway/) at Medium and High. Low retains the original procedural cutaway. Switching between anatomy and the cutaway can briefly pause drawing while the selected mesh and textures load.
 
 ![High realism Grab3D cutaway](docs/HeartSection.jpg)
+
+## Vessel names and connections
+
+The [vessel glossary](anatomy/src/vessels.tsv) pairs English names with Latin, Russian and Greek terms. The atlas distinguishes the patient's right and left, numbered intercostal spaces, finger and toe numbers (I–V), lung segments (S1–S10) and kidney territories. A number prefixed with `#` identifies a modeled subdivision or one of several examples in the same bed. Microvessels have descriptive labels based on the feeding artery.
+
+For a guided tour, select **Jejunal veins**, then follow **Blood flows to** through the superior mesenteric vein, hepatic portal vein and liver sinusoids. Continue through the hepatic vein and inferior vena cava to the right atrium. For another two-bed route, search for **Afferent arteriole** in a kidney.
+
+To export a table of every vessel, chamber and valve with its immediate upstream and downstream connections, run
+
+```sh
+cargo run --locked -p anatomy --example catalog > circulation.csv
+```
+
+Connection columns contain space-separated IDs within this export. The IDs can change between builds. [Model notes](MODEL.md) describe coverage and simplifications.
 
 ## Blender
 
