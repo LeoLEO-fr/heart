@@ -22,7 +22,11 @@ Establish a measured baseline, aggressively optimize the stable project on main 
   2. Baseline numbers recorded: benchmark latency, binary size, build time, peak RSS of benchmark run
   3. Environment metadata recorded (rustc version, target, profile, hardware)
   4. fmt/clippy/test gates green on the synchronized HEAD before any optimization commits
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Criterion dev-dep + three bench targets (blood_init, cpu_particles, atlas_build/mesh_vessels) with safe VmHWM/statm memory helpers
+- [ ] 01-02-PLAN.md — Gate re-run on HEAD, measurement runs (bench latency, clean build time, binary size, peak RSS), committed baseline artifact with environment metadata
 
 ### Phase 2: Aggressive Safe Optimization
 **Goal**: Measurable performance/memory improvements land on main with technical justification per change.
