@@ -106,7 +106,7 @@ Open `app/assets/human-heart.glb` directly in Blender for the textured exterior.
 cargo run --locked -p anatomy --example export
 ```
 
-Import the resulting Wavefront files from `target/atlas/` with Blender's OBJ importer. Keep `atlas.mtl` beside the files. Use Y up, negative Z forward and scale 0.01 for the centimeter-scale body and heart. Import the heart section separately from the intact body. The cell and lumen are separate illustrative local spaces. Enable split by group if desired. Materials are approximate. Meshes are open at vessel ends and section planes, and can intersect. They are unsuitable for 3D printing or fluid meshing without additional processing. This is a one-way mesh export. The procedural Rust sources define the animated structures, graph connectivity and motion anchors.
+Import the resulting Wavefront files from `target/atlas/` with Blender's OBJ importer. Keep `atlas.mtl` beside the files. Use Y up, negative Z forward and scale 0.01 for the centimeter-scale body and heart. Import the heart section separately from the intact body. The cell and lumen are separate illustrative local spaces. Enable split by group if desired. Materials are approximate. The exported vessel walls share triangles at branch points. The nine openings into the heart and the section planes remain open. Nearby structures can intersect. They are unsuitable for 3D printing or fluid meshing without additional processing. This is a one-way mesh export. The procedural Rust sources define the animated structures, graph connectivity and motion anchors.
 
 ## Verification
 
@@ -116,9 +116,10 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo test --locked capture -- --ignored --nocapture
 SMALL=1 PULSE_CPU=1 cargo test --locked capture -- --ignored
+SMALL=1 PULSE_JOINTS=1 cargo test --locked capture -- --ignored
 ```
 
-The last two commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider, pause, all three realism levels and the settings window, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. These tests overwrite the same eleven PNG files. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
+The last three commands require a Vulkan driver but no window server. They render the actual egui callbacks into textures under `target/`, drive the view tabs, full-body preset, pulmonary isolation, heart-rate slider, pause, all three realism levels and the settings window, and check the UI state. On compute adapters the test compares positions and oxygenation against CPU integration. The first two capture runs overwrite the same eleven PNGs. The junction run saves seven close-ups and checks the red and blue walls at the right shoulder in all three realism levels. The explicit test commands are separate so the ordinary test suite also works on build machines without Vulkan.
 
 ## License
 

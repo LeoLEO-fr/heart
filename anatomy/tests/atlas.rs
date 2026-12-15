@@ -83,7 +83,7 @@ fn vessel_walls_preserve_flow_centerlines() {
             let v = ring[0];
             assert_eq!(v.meta[0], id as f32);
             assert_eq!(v.meta[1], part.circuit as f32);
-            assert_eq!(v.anchor, point.extend(0.).to_array());
+            assert_eq!(v.anchor, point.extend(part.radius).to_array());
             assert_eq!(
                 v.normal[3],
                 part.oxygen_at(k as f32 / (part.points.len() - 1) as f32)

@@ -26,6 +26,10 @@ Low displays the original procedural exterior. Medium and High use the textured 
 
 ### Vessel appearance
 
+At every realism level, vessel walls follow the same connections as the blood tracers. At a junction the renderer builds triangles between the rims of all connected vessels. These triangles reuse the wall vertices so both sides move together as diameter and pulse change. A bend between two vessels of similar size follows a quadratic curve. The depth pass finds the nearest wall before blending its colour over the cells. This keeps a crossing artery behind a vein from showing through only part of its surface.
+
+[Close-up of the right subclavian and axillary vessels](docs/Shoulder.png)
+
 High rebuilds vessel walls along the existing flow centerlines. Arteries taper along the flow direction and expand slightly with ventricular contraction. Veins widen toward the heart and have an elliptical cross-section. Branch ends flare and the shader adds longitudinal fibers. The shapes and pulse amplitudes are illustrative. They do not change the flow equations, and adjacent branches can still overlap at junctions. The vessel network is procedurally generated.
 
 ## Physiology

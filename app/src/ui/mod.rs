@@ -446,6 +446,32 @@ impl eframe::App for Atlas {
 }
 #[cfg(test)]
 impl Atlas {
+    pub fn inspect_joint(&mut self, name: &str) {
+        let (center, distance) = match name {
+            "shoulder-high" | "shoulder-low" | "shoulder-medium" => (v(-18.4, 7.35, 0.), 6.),
+            "axillary" => (v(-23.55, -4., 0.), 8.),
+            "elbow" => (v(-28.5, -21., 1.5), 7.),
+            "thigh" => (v(-7.4, -49., 1.), 7.),
+            "neck" => (v(-3.2, 23., 0.8), 8.),
+            _ => unreachable!(),
+        };
+        self.camera = Camera::new(Pose::front(center, distance));
+        self.presentation = true;
+        self.references = false;
+        self.cells = false;
+        self.labels = false;
+        self.realism = match name {
+            "shoulder-low" => Realism::Low,
+            "shoulder-medium" => Realism::Medium,
+            _ => Realism::High,
+        };
+        self.sim.params.diameter = match name {
+            "elbow" => 0.65,
+            "thigh" => 1.45,
+            _ => 1.,
+        };
+    }
+
     pub fn check_mobile(&self, idx: usize) {
         assert_eq!(self.mode, idx.min(2));
         assert_eq!(self.controls, idx >= 3);
