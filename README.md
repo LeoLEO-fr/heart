@@ -6,7 +6,7 @@ A native, offline educational simulator of pulmonary and systemic circulation. T
 
 ## iPhone and iPad
 
-[Mobile builds and installation](packaging/ios/README.md) cover iOS and iPadOS 15+, touch controls, Apple Silicon Simulator and device signing. The mobile preview ships separately from the desktop releases. The device IPA requires Apple signing.
+[Mobile builds and installation](packaging/ios/README.md) cover iOS and iPadOS 15+, touch controls, Apple Silicon Simulator and device signing. The device IPA requires Apple signing.
 
 ## Launch
 
@@ -110,13 +110,23 @@ The last two commands require a Vulkan driver but no window server. They render 
 
 This project is licensed under the GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE) for the full text.
 
-## Automatic desktop releases
+## Automatic releases
 
-Every push to `main` starts [Desktop releases](.github/workflows/continuous-release.yml).
-Each successful build publishes a GitHub release tagged `build-<run number>-<short commit>`
-with Linux x86-64 and ARM64 tar.gz archives, an Apple Silicon DMG and SHA256SUMS.
-The workflow publishes only when all three packages are built. Rerun it from
-Actions to retry a failed build. The separate version-tag workflow remains available.
+Every push to `main` and every `v*` tag runs [Pulse Atlas releases](.github/workflows/continuous-release.yml).
+One [GitHub release](https://github.com/LeoLEO-fr/heart/releases/latest) contains all platforms from the same commit.
+
+| Platform | Download |
+| --- | --- |
+| [Android](packaging/android/README.md) | Debug-signed APK with ARM64 and x86-64 libraries |
+| [iOS and iPadOS](packaging/ios/README.md) | Unsigned device IPA and Apple Silicon Simulator ZIP |
+| Windows | x86-64 and ARM64 executables |
+| Linux | x86-64 and ARM64 tar.gz archives |
+| macOS | Apple Silicon DMG, plus an Intel archive on version tags |
+
+Builds use the tag `build-<run number>-<short commit>` or the pushed version tag.
+Publishing waits for every package and both Apple simulator launch checks.
+Retry failed jobs from Actions. Rerunning the same workflow run updates its release.
+The release also includes iPhone and iPad screenshots and one SHA256SUMS file for the application packages.
 
 On Linux, extract the archive and run `./pulse-atlas`. On macOS, open the DMG
 and drag Pulse Atlas into Applications. The app is signed ad hoc and has no

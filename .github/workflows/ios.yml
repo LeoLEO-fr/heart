@@ -1,8 +1,6 @@
 name: iOS and iPadOS
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -51,30 +49,5 @@ jobs:
         if: always()
         with:
           name: preview-${{ matrix.family }}
-          path: "*.png"
-  publish:
-    if: github.ref == 'refs/heads/main'
-    needs: launch
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: mobile-*
-          merge-multiple: true
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: preview-*
-          merge-multiple: true
-      - name: Publish mobile preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          tag="ios-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
-          sha256sum *.ipa *.zip > SHA256SUMS
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Pulse Atlas · iPhone and iPad preview $GITHUB_RUN_NUMBER" \
-            --notes "The ARM64 Simulator ZIP runs in Xcode Simulator on Apple Silicon. The device IPA is unsigned and needs Apple provisioning and signing before installation. [Instructions](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/ios/README.md)." \
-            *.ipa *.zip SHA256SUMS iPhone.png iPad.png
+          path: "${{ matrix.family }}.png"
+          if-no-files-found: error

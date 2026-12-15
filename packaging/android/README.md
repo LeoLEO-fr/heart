@@ -80,12 +80,9 @@ waydroid app launch atlas.pulse
 
 Two host-specific caveats:
 
-1. **ARM translation.** Waydroid does not emulate foreign ABIs on an x86_64
-   host. The shipped APK is arm64-only, so either install casualsnek's
-   translation layer (`waydroid-script-git` AUR → `waydroid-extras install
-   libndk` on AMD CPUs), or build an x86_64 test variant for emulator runs:
-   `rustup target add x86_64-linux-android` and repeat step 1 with
-   `-t x86_64` (jniLibs then carries both ABIs).
+1. **Architecture.** The [release APK](https://github.com/LeoLEO-fr/heart/releases/latest)
+   includes both ARM64 and x86-64. For local builds on an x86-64 host, include
+   `-t x86_64` alongside `-t arm64-v8a` in the cargo-ndk command.
 2. **NVIDIA GPU.** Vulkan on NVIDIA under Waydroid is unreliable out of the
    box. Fallbacks, in order: software rendering via `/var/lib/waydroid/waydroid.cfg`
    with `[properties]` `ro.hardware.gralloc=default` and

@@ -1,14 +1,19 @@
-name: Desktop releases
+name: Pulse Atlas releases
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
+  ios:
+    uses: ./.github/workflows/ios.yml
   build:
     defaults:
       run:
@@ -72,6 +77,12 @@ jobs:
           bash packaging/macos/package.sh THIRD-PARTY.txt
           lipo "target/$TARGET/release/pulse-atlas" -verify_arch arm64
           mv Pulse-Atlas-v*-macos-arm64.dmg dist/Pulse-Atlas-macos-arm64.dmg
+      - name: Preserve the Intel Mac archive on version tags
+        if: runner.os == 'macOS' && github.ref_type == 'tag'
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin -p pulse-atlas
+          tar -czf "dist/pulse-atlas-$GITHUB_REF_NAME-macos-x86_64.tar.gz" -C target/x86_64-apple-darwin/release pulse-atlas
       - name: Package Windows executable
         if: runner.os == 'Windows'
         run: |
@@ -86,32 +97,61 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: build
+    needs: [build, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          pattern: desktop-*
           merge-multiple: true
           path: dist
-      - name: Publish all packages together
+      - name: Verify and publish the complete release
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
+          mv app-debug.apk Pulse-Atlas-android-debug.apk
+          packages=(
+            Pulse-Atlas-android-debug.apk
+            Pulse-Atlas-iOS-arm64-unsigned.ipa
+            Pulse-Atlas-iOS-Simulator-arm64.zip
+            Pulse-Atlas-windows-{x86_64,arm64}.exe
+            pulse-atlas-linux-{x86_64,arm64}.tar.gz
+            Pulse-Atlas-macos-arm64.dmg
+          )
           tag="build-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
-          sha256sum Pulse-Atlas-windows-{x86_64,arm64}.exe pulse-atlas-linux-{x86_64,arm64}.tar.gz Pulse-Atlas-macos-arm64.dmg > SHA256SUMS
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" --clobber ./*
-          else
-            latest=true
-            if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
-              latest=false
-            fi
-            gh release create "$tag" --target "$GITHUB_SHA" --latest="$latest" \
-              --title "Pulse Atlas · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:8}" \
-              --notes "Built from $GITHUB_SHA. Linux: extract the archive and run ./pulse-atlas. Windows: download Pulse-Atlas-windows-x86_64.exe (or Pulse-Atlas-windows-arm64.exe for ARM64 machines) and run it. Apple Silicon: open the DMG and drag Pulse Atlas to Applications. The app is signed ad hoc and is not notarized." ./*
+          title="Pulse Atlas · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:8}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            title="Pulse Atlas · $tag"
+            packages+=("pulse-atlas-$tag-macos-x86_64.tar.gz")
           fi
+          for file in "${packages[@]}" iPhone.png iPad.png; do
+            test -s "$file" || { echo "::error::Missing $file"; exit 1; }
+          done
+          sha256sum "${packages[@]}" > SHA256SUMS
+          assets=("${packages[@]}" iPhone.png iPad.png SHA256SUMS)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" --clobber "${assets[@]}"
+            exit 0
+          fi
+          latest=false
+          if [[ "$GITHUB_REF_TYPE" == tag || "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then
+            latest=true
+          fi
+          cat > notes.md <<EOF
+          Built from $GITHUB_SHA.
+
+          - **Android** — Debug-signed APK for ARM64 and x86-64. [Android guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/android/README.md)
+          - **iPhone and iPad** — The device IPA is unsigned and needs Apple provisioning and signing. The Simulator ZIP runs on Apple Silicon. [Installation guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/ios/README.md)
+          - **Windows** — Run the x86-64 or ARM64 executable.
+          - **Linux** — Extract the matching archive and run ./pulse-atlas.
+          - **macOS** — Open the Apple Silicon DMG and drag Pulse Atlas to Applications. The app is signed ad hoc and has no Apple notarization.
+
+          SHA256SUMS covers all application packages. Both simulator screenshots are attached.
+          EOF
+          gh release create "$tag" --target "$GITHUB_SHA" --latest="$latest" \
+            --title "$title" --notes-file notes.md "${assets[@]}"
