@@ -20,19 +20,35 @@ pub fn box_at(p: Pos2, w: f32, h: f32) -> Rect {
 pub fn tile(ui: &Ui, r: Rect, c: Color32) {
     ui.painter().rect_filled(r, palette().radius as f32, c);
 }
+/// Floating rounded surface with a hairline edge — the soft panels of
+/// DESIGN.md §2 that lift off the deep canvas.
+pub fn card(ui: &Ui, r: Rect, p: &Palette) {
+    ui.painter().rect_filled(r, p.radius as f32, p.panel);
+    ui.painter()
+        .rect_stroke(r, p.radius as f32, (1., p.edge), StrokeKind::Inside);
+}
+/// Recessed track behind an iOS-style segmented control. The hairline edge
+/// keeps it legible on the light paper theme where surface lifts off panel.
+pub fn seg_track(ui: &Ui, r: Rect) {
+    let p = palette();
+    ui.painter().rect_filled(r, 10., p.surface);
+    ui.painter()
+        .rect_stroke(r, 10., (1., p.edge), StrokeKind::Inside);
+}
 pub fn hit(ui: &Ui, r: Rect, id: impl std::hash::Hash) -> Response {
     ui.interact(r, ui.id().with(id), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
 }
-/// Teal marks active state only; hover lifts text weight, not fill.
+/// Accent marks active state only, rendered at 20% so the background shows
+/// through; hover lifts text weight, not fill. Text buttons are full pills.
 pub fn button(ui: &Ui, r: Rect, s: &str, active: bool) -> bool {
     let p = palette();
     let res = hit(ui, r, (s, r.min.x as i32, r.min.y as i32));
-    tile(
-        ui,
+    ui.painter().rect_filled(
         r,
+        r.height() * 0.5,
         if active {
-            p.active
+            p.accent.gamma_multiply(0.2)
         } else if res.hovered() {
             p.edge
         } else {
@@ -175,9 +191,9 @@ pub fn icon(ui: &Ui, c: Pos2, name: &str, color: Color32) {
 }
 pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: f32, unit: &str) {
     let p = palette();
-    let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), 45.), Sense::click_and_drag());
+    let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), 48.), Sense::click_and_drag());
     let res = res.on_hover_cursor(CursorIcon::ResizeHorizontal);
-    let bar = r.shrink2(vec2(5., 0.));
+    let bar = r.shrink2(vec2(6., 0.));
     if let Some(p) = res.interact_pointer_pos() {
         let next = ((lerp(
             range[0]..=range[1],
@@ -191,7 +207,7 @@ pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: 
             *value = next;
         }
     }
-    left(ui, r.left_top() + vec2(0., 10.), label, BODY, p.text);
+    left(ui, r.left_top() + vec2(0., 11.), label, BODY, p.text);
     let decimals = if step >= 1. {
         0
     } else if step >= 0.1 {
@@ -201,19 +217,30 @@ pub fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: [f32; 2], step: 
     };
     mono(
         ui,
-        r.right_top() + vec2(0., 10.),
+        r.right_top() + vec2(0., 11.),
         Align2::RIGHT_CENTER,
         number(format!("{:.*} {}", decimals, *value, unit)),
         BODY,
         p.accent_text,
     );
     let t = ((*value - range[0]) / (range[1] - range[0])).clamp(0., 1.);
-    let start = bar.left_top() + vec2(0., 32.);
-    let end = start + vec2(bar.width(), 0.);
-    let knob = start.lerp(end, t);
-    ui.painter().line_segment([start, end], (3., p.edge));
-    ui.painter().line_segment([start, knob], (3., p.accent));
-    ui.painter()
-        .circle_filled(knob, if res.hovered() { 7. } else { 5.5 }, p.accent);
-    ui.painter().circle_filled(knob, 2.4, p.bg);
+    let cy = r.bottom() - 13.;
+    // Thin rounded track: quiet edge rail, accent fill at 20%, soft knob halo.
+    let track = Rect::from_center_size(pos2(bar.center().x, cy), vec2(bar.width(), 4.));
+    ui.painter().rect_filled(track, 2., p.edge);
+    let knob_x = bar.left() + bar.width() * t;
+    if t > 0. {
+        ui.painter().rect_filled(
+            Rect::from_min_max(pos2(bar.left(), cy - 2.), pos2(knob_x, cy + 2.)),
+            2.,
+            p.accent.gamma_multiply(0.2),
+        );
+    }
+    let knob = pos2(knob_x, cy);
+    if res.hovered() {
+        ui.painter()
+            .circle_filled(knob, 11., p.accent.gamma_multiply(0.16));
+    }
+    ui.painter().circle_filled(knob, 7., p.accent);
+    ui.painter().circle_filled(knob, 2.6, p.bg);
 }

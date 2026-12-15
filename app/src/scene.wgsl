@@ -15,10 +15,10 @@ fn hash(p:vec2f)->f32{
 @fragment fn background(i:Sky)->@location(0) vec4f{
     let r=length(i.uv);
     let dotgrid=1.-smoothstep(.012,.036,length(fract(i.uv*12.)-.5));
-    let dark=mix(vec3f(.024,.043,.074),vec3f(.077,.154,.218),exp(-r*r*1.35));
-    let light=mix(vec3f(.925,.914,.878),vec3f(.965,.957,.925),exp(-r*r*1.35));
+    let dark=mix(vec3f(0.,0.,0.),vec3f(.11,.11,.12),exp(-r*r*1.35));
+    let light=mix(vec3f(.949,.949,.969),vec3f(.97,.97,.98),exp(-r*r*1.35));
     let col=mix(dark,light,frame.palette.x);
-    let grid=mix(vec3f(.055,.105,.125),vec3f(-.06,-.055,-.045),frame.palette.x);
+    let grid=mix(vec3f(.07,.08,.10),vec3f(-.05,-.05,-.05),frame.palette.x);
     return vec4f(col+grid*dotgrid+.009*(hash(i.clip.xy)-.5),1.);
 }
 struct Vertex {
@@ -219,9 +219,9 @@ fn blood(o:f32)->vec3f{
     }
     var color=base*(.46+.56*max(ndl,0.)+.09*ndl)+gloss*spec+rim*vec3f(.18,.22,.25);
     if frame.view.z>0. && round(i.attrs.y)!=frame.view.z && i.attrs.y!=0.{
-        color=mix(color,mix(vec3f(.09,.15,.22),vec3f(.87,.85,.79),frame.palette.x),.78);
+        color=mix(color,mix(vec3f(.07,.08,.10),vec3f(.93,.93,.95),frame.palette.x),.78);
         alpha*=.48;
     }
-    if id==frame.view.y && (mat<6. || mat>=13.) {color+=mix(vec3f(.09,.25,.24),vec3f(.14,.38,.22),frame.palette.x)*(.55+rim*2.);}
+    if id==frame.view.y && (mat<6. || mat>=13.) {color+=mix(vec3f(.10,.34,.62),vec3f(.16,.44,.75),frame.palette.x)*(.55+rim*2.);}
     return vec4f(color,alpha);
 }

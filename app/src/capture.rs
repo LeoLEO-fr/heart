@@ -142,27 +142,33 @@ fn capture() {
                     || (matches!(index, 3 | 5) && (n == 5 || n == 6))
                     || (index == 4 && matches!(n, 5..=12)))
             {
+                // Floating-card layout: nav card inset by margin m, segmented
+                // mode track, sidebar/monitor cards, viewport presets.
+                let m = 12.;
+                let side_w = (w as f32 * 0.234).clamp(288., 354.);
+                let mon_h = (h as f32 * 0.183).clamp(126., 190.);
+                let side_left = w as f32 - m - side_w;
+                let preset_y = h as f32 - mon_h - 57.; // viewport preset centre
+                let slider_x = side_left + 22. + (side_w - 44.) * 0.6; // hr slider
                 let pos = if index == 9 {
-                    egui::pos2((w as f32 * 0.27).max(213.) + 175., 30.)
+                    egui::pos2(430., 41.) // Heart section mode tab
                 } else if index == 8 {
-                    egui::pos2(w as f32 - 240., 32.)
+                    egui::pos2(w as f32 - 252., 41.) // settings glyph
                 } else if index == 4 && n > 3 {
-                    let side = (w as f32 * 0.234).clamp(288., 354.);
                     match n {
-                        5 | 6 => egui::pos2(248., 99.),
-                        7 | 8 => egui::pos2(340., 99.),
-                        9 | 10 => egui::pos2(w as f32 - side * 0.54, 159.),
-                        _ => egui::pos2(w as f32 - 145., 31.),
+                        5 | 6 => egui::pos2(262., 116.),       // Pulmonary circuit
+                        7 | 8 => egui::pos2(360., 114.),       // Isolate
+                        9 | 10 => egui::pos2(slider_x, 160.),  // raise heart rate
+                        _ => egui::pos2(w as f32 - 172., 41.), // pause
                     }
                 } else if index == 5 && n > 3 {
-                    egui::pos2(212., h as f32 - (h as f32 * 0.183).max(126.) - 34.)
+                    egui::pos2(212., preset_y) // Heart preset
                 } else if index == 3 && n > 3 {
-                    egui::pos2(60., h as f32 - (h as f32 * 0.183).max(126.) - 34.)
+                    egui::pos2(60., preset_y) // Full body preset
                 } else {
-                    egui::pos2(
-                        (w as f32 * 0.27).max(213.) + [50., 175., 320., 50., 50., 50.][index],
-                        30.,
-                    )
+                    // Segmented mode tabs at fixed x within the nav card.
+                    let tab_x = [288., 430., 587., 288., 288., 288.][index];
+                    egui::pos2(tab_x, 41.)
                 };
                 input.events.push(egui::Event::PointerMoved(pos));
                 input.events.push(egui::Event::PointerButton {

@@ -43,7 +43,7 @@ fn apply_style(ctx: &Context) {
     style.visuals.window_fill = p.surface;
     style.visuals.window_stroke = Stroke::new(1_f32, p.edge);
     style.visuals.override_text_color = Some(p.text);
-    style.visuals.selection.bg_fill = p.active;
+    style.visuals.selection.bg_fill = p.accent.gamma_multiply(0.2);
     style.visuals.hyperlink_color = p.accent_text;
     style.visuals.widgets.hovered.bg_fill = p.edge;
     style.visuals.widgets.inactive.bg_fill = p.surface;
@@ -52,6 +52,8 @@ fn apply_style(ctx: &Context) {
     style.visuals.extreme_bg_color = p.surface;
     style.visuals.window_corner_radius = radius;
     style.visuals.menu_corner_radius = radius;
+    // Hairline dividers use the border token, never a default gray.
+    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1_f32, p.edge);
     for widget in [
         &mut style.visuals.widgets.inactive,
         &mut style.visuals.widgets.hovered,
@@ -59,7 +61,12 @@ fn apply_style(ctx: &Context) {
     ] {
         widget.corner_radius = radius;
     }
-    style.spacing.item_spacing = vec2(12., 10.);
+    // Selected state is the accent at 20% over the background; the glyph stays solid.
+    style.visuals.widgets.active.bg_fill = p.accent.gamma_multiply(0.2);
+    style.visuals.widgets.active.weak_bg_fill = p.accent.gamma_multiply(0.2);
+    style.visuals.widgets.active.bg_stroke = Stroke::new(1_f32, p.edge);
+    style.visuals.widgets.active.fg_stroke = Stroke::new(2_f32, p.accent_text);
+    style.spacing.item_spacing = vec2(14., 12.);
     ctx.set_style(style);
     let mut fonts = FontDefinitions::default();
     fonts
@@ -362,48 +369,51 @@ impl Atlas {
                 return;
             }
             self.controls = false;
-            let top = all.top() + if self.presentation { 0. } else { 66. };
-            let right = all.right()
-                - if self.presentation {
-                    0.
-                } else {
-                    (all.width() * 0.234).clamp(288., 354.)
-                };
-            let bottom = all.bottom()
-                - if self.presentation {
-                    0.
-                } else {
-                    (all.height() * 0.183).clamp(126., 190.)
-                };
-            let view = Rect::from_min_max(pos2(all.left(), top), pos2(right, bottom));
             let pal = palette();
-            if !self.presentation {
-                // Soft blue-gray chrome panels lift off the deep canvas, so
-                // controls read as distinct surfaces instead of floating on
-                // one flat field (DESIGN.md §2).
-                let nav = Rect::from_min_max(all.min, pos2(all.right(), top));
-                ui.painter().rect_filled(nav, 0., pal.panel);
-                self.nav(ui, nav);
-                let side = Rect::from_min_max(pos2(right, top), all.max);
-                ui.painter().rect_filled(side, 0., pal.panel);
-                ui.scope_builder(
-                    UiBuilder::new().max_rect(side.shrink2(vec2(0., 1.))),
-                    |ui| {
-                        ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| self.sidebar(ui, side.width()));
-                    },
-                );
-                line(ui, side.left_top(), side.left_bottom(), pal.edge);
-            }
             let flow = self.sim.tick(dt);
             self.guide.advance(&self.blood.segments, flow);
-            self.viewport(ui, view, dt, flow);
-            if !self.presentation {
-                let mon = Rect::from_min_max(view.left_bottom(), pos2(right, all.bottom()));
-                ui.painter().rect_filled(mon, 0., pal.panel);
-                self.monitor(ui, mon);
+            if self.presentation {
+                self.viewport(ui, all, dt, flow);
+                return;
             }
+            // Floating rounded cards lift off the deep canvas (DESIGN.md §2):
+            // nav, sidebar and monitor are separate soft surfaces with hairline
+            // edges and generous gutters instead of one full-bleed chrome field.
+            let m = 12.; // canvas margin
+            let g = 10.; // gutter between cards
+            let side_w = (all.width() * 0.234).clamp(288., 354.);
+            let mon_h = (all.height() * 0.183).clamp(126., 190.);
+            let nav = Rect::from_min_max(
+                all.min + vec2(m, m),
+                pos2(all.right() - m, all.top() + m + 58.),
+            );
+            let side_top = nav.bottom() + g;
+            let side = Rect::from_min_max(
+                pos2(all.right() - m - side_w, side_top),
+                pos2(all.right() - m, all.bottom() - m),
+            );
+            let mon = Rect::from_min_max(
+                pos2(all.left() + m, all.bottom() - m - mon_h),
+                pos2(side.left() - g, all.bottom() - m),
+            );
+            let view = Rect::from_min_max(
+                pos2(all.left() + m, side_top),
+                pos2(side.left() - g, mon.top() - g),
+            );
+            card(ui, nav, &pal);
+            self.nav(ui, nav);
+            card(ui, side, &pal);
+            ui.scope_builder(
+                UiBuilder::new().max_rect(side.shrink2(vec2(16., 14.))),
+                |ui| {
+                    ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| self.sidebar(ui, side.width() - 32.));
+                },
+            );
+            self.viewport(ui, view, dt, flow);
+            card(ui, mon, &pal);
+            self.monitor(ui, mon);
         });
     }
 }

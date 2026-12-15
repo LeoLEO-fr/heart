@@ -2,15 +2,28 @@ use super::*;
 impl Atlas {
     pub(super) fn nav(&mut self, ui: &Ui, r: Rect) {
         let p = palette();
-        let c = r.left_center();
         // Brand mark: quiet glyph and wordmark, no resting tile.
-        icon(ui, c + vec2(40., 0.), "pulse", p.accent_text);
-        left(ui, c + vec2(70., -1.), "Pulse Atlas", TITLE, p.text);
-        let mut x = (r.width() * 0.27).max(213.);
+        let c = r.left_center() + vec2(16., 0.);
+        icon(ui, c + vec2(11., 0.), "pulse", p.accent_text);
+        left(ui, c + vec2(41., -1.), "Pulse Atlas", TITLE, p.text);
+        // iOS-style segmented control: recessed track, selected segment is the
+        // active surface with accent text; hover only lifts text weight.
+        let widths = [125., 159., 155.];
+        let seg_h = 32.;
+        let track = box_at(
+            r.min + vec2(210., (r.height() - seg_h - 6.) * 0.5),
+            widths.iter().sum::<f32>() + 8.,
+            seg_h + 6.,
+        );
+        seg_track(ui, track);
+        let mut x = 4.;
         for (i, name) in MODES.iter().enumerate() {
-            let w = [125., 159., 155.][i];
-            let rect = box_at(r.min + vec2(x, 0.), w, r.height());
+            let rect = box_at(track.min + vec2(x, 3.), widths[i], seg_h);
             let response = hit(ui, rect, name);
+            if self.mode == i {
+                ui.painter()
+                    .rect_filled(rect, 9., p.accent.gamma_multiply(0.2));
+            }
             let col = if self.mode == i {
                 p.accent_text
             } else if response.hovered() {
@@ -18,32 +31,17 @@ impl Atlas {
             } else {
                 p.muted
             };
-            if self.mode == i {
-                // Active mode reads as a soft pill plus an accent underline.
-                tile(
-                    ui,
-                    Rect::from_center_size(rect.center(), rect.size() - vec2(10., 18.)),
-                    p.active,
-                );
-                ui.painter().line_segment(
-                    [
-                        rect.left_bottom() + vec2(8., -1.),
-                        rect.right_bottom() - vec2(8., 1.),
-                    ],
-                    (2., p.accent),
-                );
-            }
             icon(
                 ui,
-                rect.left_center() + vec2(23., 0.),
+                rect.left_center() + vec2(21., 0.),
                 ["body", "heart", "cells"][i],
                 col,
             );
-            left(ui, rect.left_center() + vec2(41., 0.), tr(name), BODY, col);
+            left(ui, rect.left_center() + vec2(39., 0.), tr(name), BODY, col);
             if response.clicked() {
                 self.switch(i)
             }
-            x += w;
+            x += widths[i];
         }
         let q = r.right_center() - vec2(215., 17.);
         let settings = box_at(q - vec2(42., 0.), 34., 34.);
@@ -51,7 +49,7 @@ impl Atlas {
         // Borderless chrome: controls are quiet glyphs at rest and only
         // lift on hover or when live — no resting fills competing with data.
         if button.hovered() {
-            tile(ui, settings, p.edge);
+            ui.painter().rect_filled(settings, 10., p.edge);
         }
         icon(
             ui,
@@ -65,7 +63,8 @@ impl Atlas {
         let pause = box_at(q, 109., 34.);
         let response = hit(ui, pause, "pause").on_hover_text(tr("Space"));
         if response.hovered() && !self.sim.paused {
-            tile(ui, pause, p.edge);
+            ui.painter()
+                .rect_filled(pause, pause.height() * 0.5, p.edge);
         }
         // Pause state stays visible: accent only while the simulation is held.
         let tone = if self.sim.paused {
@@ -105,7 +104,7 @@ impl Atlas {
             let rect = box_at(q + vec2(117. + i as f32 * 42., 0.), 34., 34.);
             let res = hit(ui, rect, name).on_hover_text(*tip);
             if res.hovered() {
-                tile(ui, rect, p.edge);
+                ui.painter().rect_filled(rect, 10., p.edge);
             }
             icon(
                 ui,
@@ -121,289 +120,278 @@ impl Atlas {
                 }
             }
         }
-        line(ui, r.left_bottom(), r.right_bottom(), p.edge);
     }
     pub(super) fn sidebar(&mut self, ui: &mut Ui, width: f32) {
         let p = palette();
         let origin = ui.cursor().min;
-        let w = width - 40.;
-        ui.scope_builder(
-            UiBuilder::new().max_rect(box_at(origin + vec2(20., 16.), w, 1.)),
-            |ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(w, 34.), Sense::hover());
-                icon(ui, r.left_center() + vec2(9., 0.), "sliders", p.muted);
-                left(
-                    ui,
-                    r.left_center() + vec2(29., 0.),
-                    tr("Simulation"),
-                    SECTION,
-                    p.text,
-                );
-                if button(
-                    ui,
-                    box_at(r.right_top() - vec2(84., -3.), 84., 28.),
-                    if self.extra {
-                        tr("Less  −")
-                    } else {
-                        tr("More  +")
-                    },
-                    self.extra,
-                ) {
-                    self.extra = !self.extra
-                }
-                ui.add_space(5.);
-                let s = &mut self.sim.params;
-                slider(ui, tr("Heart rate"), &mut s.hr, [40., 180.], 1., tr("bpm"));
-                slider(
-                    ui,
-                    tr("Stroke volume"),
-                    &mut s.sv,
-                    [35., 125.],
-                    1.,
-                    tr("mL"),
-                );
-                slider(
-                    ui,
-                    tr("Vessel diameter"),
-                    &mut s.diameter,
-                    [0.65, 1.45],
-                    0.01,
-                    "×",
-                );
-                slider(
-                    ui,
-                    tr("Simulation speed"),
-                    &mut s.speed,
-                    [0.1, 2.],
-                    0.1,
-                    "×",
-                );
+        let w = width;
+        ui.scope_builder(UiBuilder::new().max_rect(box_at(origin, w, 1.)), |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(w, 34.), Sense::hover());
+            icon(ui, r.left_center() + vec2(9., 0.), "sliders", p.muted);
+            left(
+                ui,
+                r.left_center() + vec2(29., 0.),
+                tr("Simulation"),
+                SECTION,
+                p.text,
+            );
+            if button(
+                ui,
+                box_at(r.right_top() - vec2(84., -3.), 84., 28.),
                 if self.extra {
-                    ui.label(RichText::new(tr("Linked controls")).color(p.muted));
-                    let mut output = s.output();
-                    slider(
-                        ui,
-                        tr("Output via stroke volume"),
-                        &mut output,
-                        [s.hr * 0.035, s.hr * 0.125],
-                        0.01,
-                        tr("L/min"),
-                    );
-                    if output != s.output() {
-                        s.sv = output * 1000. / s.hr
-                    }
-                    let mut vel = s.velocity();
-                    let k = vel * s.diameter.powi(2);
-                    slider(
-                        ui,
-                        tr("Velocity via diameter"),
-                        &mut vel,
-                        [k / 1.45_f32.powi(2), k / 0.65_f32.powi(2)],
-                        0.1,
-                        tr("cm/s"),
-                    );
-                    if vel != s.velocity() {
-                        s.diameter = (k / vel).sqrt()
-                    }
-                    slider(
-                        ui,
-                        tr("Reference systolic"),
-                        &mut s.systolic_ref,
-                        [105., 170.],
-                        1.,
-                        tr("mmHg"),
-                    );
-                    slider(
-                        ui,
-                        tr("Reference diastolic"),
-                        &mut s.diastolic_ref,
-                        [60., 100.],
-                        1.,
-                        tr("mmHg"),
-                    );
-                    ui.label(
-                        RichText::new(tr(
-                            "Reference pressures apply at 72 bpm, 70 mL and 1× diameter.",
-                        ))
-                        .color(p.muted)
-                        .size(CAPTION),
-                    );
-                }
-                ui.add_space(1.);
-                let (r, _) = ui.allocate_exact_size(vec2(w, 132.), Sense::hover());
-                let (sys, dia) = s.pressure();
-                for (i, (label, value, unit)) in [
-                    (
-                        tr("Cardiac output"),
-                        number(format!("{:.2}", s.output())),
-                        tr("L/min"),
-                    ),
-                    (
-                        tr("Blood pressure"),
-                        format!("{sys:.0}/{dia:.0}"),
-                        tr("mmHg"),
-                    ),
-                    (
-                        tr("Aortic velocity"),
-                        number(format!("{:.1}", s.velocity())),
-                        tr("cm/s"),
-                    ),
-                    (
-                        tr("Cycle phase"),
-                        format!("{:.0}", self.sim.beat.phase * 100.),
-                        "%",
-                    ),
-                ]
-                .iter()
-                .enumerate()
-                {
-                    let card = box_at(
-                        r.min + vec2((i % 2) as f32 * (w * 0.5 + 4.), (i / 2) as f32 * 70.),
-                        w * 0.5 - 4.,
-                        62.,
-                    );
-                    tile(ui, card, p.surface);
-                    ui.painter().rect_stroke(
-                        card,
-                        p.radius as f32,
-                        (1., p.edge),
-                        StrokeKind::Inside,
-                    );
-                    left(ui, card.min + vec2(10., 15.), label, CAPTION, p.muted);
-                    let text = mono(
-                        ui,
-                        card.min + vec2(10., 40.),
-                        Align2::LEFT_CENTER,
-                        value,
-                        if w < 272. { BODY } else { SECTION },
-                        p.text,
-                    );
-                    left(
-                        ui,
-                        text.right_center() + vec2(4., 2.),
-                        unit,
-                        CAPTION,
-                        p.muted,
-                    );
-                }
-                ui.add_space(8.);
-                ui.separator();
-                ui.add_space(4.);
-                let (r, _) = ui.allocate_exact_size(vec2(w, 24.), Sense::hover());
-                icon(ui, r.left_center() + vec2(9., 0.), "target", p.muted);
-                left(
+                    tr("Less  −")
+                } else {
+                    tr("More  +")
+                },
+                self.extra,
+            ) {
+                self.extra = !self.extra
+            }
+            ui.add_space(5.);
+            let s = &mut self.sim.params;
+            slider(ui, tr("Heart rate"), &mut s.hr, [40., 180.], 1., tr("bpm"));
+            slider(
+                ui,
+                tr("Stroke volume"),
+                &mut s.sv,
+                [35., 125.],
+                1.,
+                tr("mL"),
+            );
+            slider(
+                ui,
+                tr("Vessel diameter"),
+                &mut s.diameter,
+                [0.65, 1.45],
+                0.01,
+                "×",
+            );
+            slider(
+                ui,
+                tr("Simulation speed"),
+                &mut s.speed,
+                [0.1, 2.],
+                0.1,
+                "×",
+            );
+            if self.extra {
+                ui.label(RichText::new(tr("Linked controls")).color(p.muted));
+                let mut output = s.output();
+                slider(
                     ui,
-                    r.left_center() + vec2(29., 0.),
-                    tr("Anatomy"),
-                    SECTION,
+                    tr("Output via stroke volume"),
+                    &mut output,
+                    [s.hr * 0.035, s.hr * 0.125],
+                    0.01,
+                    tr("L/min"),
+                );
+                if output != s.output() {
+                    s.sv = output * 1000. / s.hr
+                }
+                let mut vel = s.velocity();
+                let k = vel * s.diameter.powi(2);
+                slider(
+                    ui,
+                    tr("Velocity via diameter"),
+                    &mut vel,
+                    [k / 1.45_f32.powi(2), k / 0.65_f32.powi(2)],
+                    0.1,
+                    tr("cm/s"),
+                );
+                if vel != s.velocity() {
+                    s.diameter = (k / vel).sqrt()
+                }
+                slider(
+                    ui,
+                    tr("Reference systolic"),
+                    &mut s.systolic_ref,
+                    [105., 170.],
+                    1.,
+                    tr("mmHg"),
+                );
+                slider(
+                    ui,
+                    tr("Reference diastolic"),
+                    &mut s.diastolic_ref,
+                    [60., 100.],
+                    1.,
+                    tr("mmHg"),
+                );
+                ui.label(
+                    RichText::new(tr(
+                        "Reference pressures apply at 72 bpm, 70 mL and 1× diameter.",
+                    ))
+                    .color(p.muted)
+                    .size(CAPTION),
+                );
+            }
+            ui.add_space(2.);
+            let (r, _) = ui.allocate_exact_size(vec2(w, 208.), Sense::hover());
+            let (sys, dia) = s.pressure();
+            for (i, (label, value, unit)) in [
+                (
+                    tr("Cardiac output"),
+                    number(format!("{:.2}", s.output())),
+                    tr("L/min"),
+                ),
+                (
+                    tr("Blood pressure"),
+                    format!("{sys:.0}/{dia:.0}"),
+                    tr("mmHg"),
+                ),
+                (
+                    tr("Aortic velocity"),
+                    number(format!("{:.1}", s.velocity())),
+                    tr("cm/s"),
+                ),
+                (
+                    tr("Cycle phase"),
+                    format!("{:.0}", self.sim.beat.phase * 100.),
+                    "%",
+                ),
+            ]
+            .iter()
+            .enumerate()
+            {
+                // Grouped iOS-style list: hairline rows instead of boxed
+                // cards, so live values read as one calm instrument column.
+                let row = box_at(r.min + vec2(0., i as f32 * 52.), w, 52.);
+                if i > 0 {
+                    line(ui, row.left_top(), row.right_top(), p.edge);
+                }
+                left(ui, row.min + vec2(2., 16.), label, CAPTION, p.muted);
+                let text = mono(
+                    ui,
+                    row.min + vec2(2., 38.),
+                    Align2::LEFT_CENTER,
+                    value,
+                    if w < 272. { BODY } else { SECTION },
                     p.text,
                 );
-                let part = &self.anatomy.parts[self.selected];
-                let mut selected = self.selected;
-                ComboBox::from_id_salt("structure")
-                    .width(w)
-                    .height(340.)
-                    .selected_text(RichText::new(tr(&part.name)).size(SECTION).color(p.text))
-                    .show_ui(ui, |ui| {
-                        let mut seen = std::collections::HashSet::new();
-                        for (id, p) in self.anatomy.parts.iter().enumerate() {
-                            if p.kind == Kind::Transit
-                                || (self.mode == 2 && !p.vessel())
-                                || !seen.insert(&p.name)
-                            {
-                                continue;
-                            }
-                            ui.selectable_value(&mut selected, id, tr(&p.name));
-                        }
-                    });
-                ui.add_space(1.);
-                let color = if part.oxygen > 0.5 { p.coral } else { p.blue };
-                let exchange = part.kind == Kind::Bed || part.kind == Kind::Lung;
-                ui.label(
-                    RichText::new(if exchange {
-                        tr("Gas exchange")
-                    } else if part.oxygen > 0.5 {
-                        tr("Oxygen-rich")
-                    } else {
-                        tr("Oxygen-poor")
-                    })
-                    .color(if exchange { p.accent_text } else { color })
-                    .size(BODY),
-                );
-                ui.label(RichText::new(tr(part.info)).size(BODY).color(p.muted));
-                ui.label(RichText::new(tr(part.direction)).size(BODY).color(p.text));
-                if part.vessel() {
-                    ui.label(
-                        RichText::new(format!(
-                            "{}   {} {}",
-                            tr("Illustrated diameter"),
-                            number(format!("{:.2}", part.radius * 20. * s.diameter)),
-                            tr("mm")
-                        ))
-                        .size(CAPTION)
-                        .color(p.muted),
-                    );
-                }
-                ui.add_space(3.);
-                let (r, _) = ui.allocate_exact_size(vec2(w, 32.), Sense::hover());
-                let focus = button(ui, box_at(r.min, w * 0.43, 32.), tr("Focus"), false);
-                let micro = part.vessel();
-                if button(
+                left(
                     ui,
-                    box_at(r.min + vec2(w * 0.43 + 7., 0.), w * 0.57 - 7., 32.),
-                    if self.mode == 2 {
-                        tr("Locate vessel")
-                    } else if micro {
-                        tr("Microscopy")
-                    } else if selected < 8 || part.kind == Kind::Transit {
-                        tr("Heart section")
-                    } else {
-                        tr("Lung vessels")
-                    },
-                    true,
-                ) {
-                    if self.mode == 2 {
-                        self.switch(0);
-                        self.focus(selected)
-                    } else if micro {
-                        self.switch(2)
-                    } else if selected < 8 || part.kind == Kind::Transit {
-                        self.switch(1)
-                    } else {
-                        self.focus(selected);
-                        self.circuit = 2
+                    text.right_center() + vec2(5., 2.),
+                    unit,
+                    CAPTION,
+                    p.muted,
+                );
+            }
+            ui.add_space(8.);
+            ui.separator();
+            ui.add_space(4.);
+            let (r, _) = ui.allocate_exact_size(vec2(w, 24.), Sense::hover());
+            icon(ui, r.left_center() + vec2(9., 0.), "target", p.muted);
+            left(
+                ui,
+                r.left_center() + vec2(29., 0.),
+                tr("Anatomy"),
+                SECTION,
+                p.text,
+            );
+            let part = &self.anatomy.parts[self.selected];
+            let mut selected = self.selected;
+            ComboBox::from_id_salt("structure")
+                .width(w)
+                .height(340.)
+                .selected_text(RichText::new(tr(&part.name)).size(SECTION).color(p.text))
+                .show_ui(ui, |ui| {
+                    let mut seen = std::collections::HashSet::new();
+                    for (id, p) in self.anatomy.parts.iter().enumerate() {
+                        if p.kind == Kind::Transit
+                            || (self.mode == 2 && !p.vessel())
+                            || !seen.insert(&p.name)
+                        {
+                            continue;
+                        }
+                        ui.selectable_value(&mut selected, id, tr(&p.name));
                     }
-                }
-                if selected != self.selected || focus {
-                    self.focus(selected);
-                    if self.mode == 2 {
-                        self.camera.goal = Self::home(2)
-                    }
-                }
-                ui.add_space(8.);
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.cells, tr("Cells"));
-                    ui.checkbox(&mut self.references, tr("Reference anatomy"));
                 });
+            ui.add_space(1.);
+            let color = if part.oxygen > 0.5 { p.coral } else { p.blue };
+            let exchange = part.kind == Kind::Bed || part.kind == Kind::Lung;
+            ui.label(
+                RichText::new(if exchange {
+                    tr("Gas exchange")
+                } else if part.oxygen > 0.5 {
+                    tr("Oxygen-rich")
+                } else {
+                    tr("Oxygen-poor")
+                })
+                .color(if exchange { p.accent_text } else { color })
+                .size(BODY),
+            );
+            ui.label(RichText::new(tr(part.info)).size(BODY).color(p.muted));
+            ui.label(RichText::new(tr(part.direction)).size(BODY).color(p.text));
+            if part.vessel() {
                 ui.label(
                     RichText::new(format!(
-                        "{:?}  /  {}  ·  {}",
-                        self.backend,
-                        tr("tracers"),
-                        tr(self.tracer_backend)
+                        "{}   {} {}",
+                        tr("Illustrated diameter"),
+                        number(format!("{:.2}", part.radius * 20. * s.diameter)),
+                        tr("mm")
                     ))
                     .size(CAPTION)
                     .color(p.muted),
                 );
-                ui.add_space(16.);
-            },
-        );
+            }
+            ui.add_space(3.);
+            let (r, _) = ui.allocate_exact_size(vec2(w, 32.), Sense::hover());
+            let focus = button(ui, box_at(r.min, w * 0.43, 32.), tr("Focus"), false);
+            let micro = part.vessel();
+            if button(
+                ui,
+                box_at(r.min + vec2(w * 0.43 + 7., 0.), w * 0.57 - 7., 32.),
+                if self.mode == 2 {
+                    tr("Locate vessel")
+                } else if micro {
+                    tr("Microscopy")
+                } else if selected < 8 || part.kind == Kind::Transit {
+                    tr("Heart section")
+                } else {
+                    tr("Lung vessels")
+                },
+                true,
+            ) {
+                if self.mode == 2 {
+                    self.switch(0);
+                    self.focus(selected)
+                } else if micro {
+                    self.switch(2)
+                } else if selected < 8 || part.kind == Kind::Transit {
+                    self.switch(1)
+                } else {
+                    self.focus(selected);
+                    self.circuit = 2
+                }
+            }
+            if selected != self.selected || focus {
+                self.focus(selected);
+                if self.mode == 2 {
+                    self.camera.goal = Self::home(2)
+                }
+            }
+            ui.add_space(8.);
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut self.cells, tr("Cells"));
+                ui.checkbox(&mut self.references, tr("Reference anatomy"));
+            });
+            ui.label(
+                RichText::new(format!(
+                    "{:?}  /  {}  ·  {}",
+                    self.backend,
+                    tr("tracers"),
+                    tr(self.tracer_backend)
+                ))
+                .size(CAPTION)
+                .color(p.muted),
+            );
+            ui.add_space(16.);
+        });
     }
     pub(super) fn monitor(&mut self, ui: &Ui, r: Rect) {
         let pal = palette();
-        line(ui, r.left_top(), r.right_top(), pal.edge);
-        let a = r.min + vec2(24., 24.);
+        let a = r.min + vec2(24., 22.);
         icon(ui, a + vec2(11., 0.), "pulse", pal.accent);
         left(ui, a + vec2(33., 0.), tr("ECG"), SECTION, pal.text);
         // Live state is the only accent here; pause reads as a quiet notice.

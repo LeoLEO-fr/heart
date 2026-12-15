@@ -178,29 +178,45 @@ impl Atlas {
                 return;
             }
             if self.mode != 2 {
-                let mut x = 20.;
-                for (i, (s, w)) in [
-                    (tr("Combined"), 94.),
-                    (tr("Systemic"), 86.),
-                    (tr("Pulmonary"), 96.),
-                ]
-                .into_iter()
-                .enumerate()
+                // Circuit emphasis as an iOS segmented control on a recessed
+                // track; the active circuit reads as the blue-tinted surface.
+                let widths = [94., 86., 96.];
+                let track = box_at(r.min + vec2(18., 18.), widths.iter().sum::<f32>() + 8., 36.);
+                seg_track(ui, track);
+                let mut x = 4.;
+                for (i, s) in [tr("Combined"), tr("Systemic"), tr("Pulmonary")]
+                    .into_iter()
+                    .enumerate()
                 {
-                    if button(
+                    let rect = box_at(track.min + vec2(x, 3.), widths[i], 30.);
+                    let res = hit(ui, rect, s);
+                    if self.circuit == i as u8 {
+                        ui.painter()
+                            .rect_filled(rect, 9., pal.accent.gamma_multiply(0.2));
+                    }
+                    txt(
                         ui,
-                        box_at(r.min + vec2(x, 18.), w, 32.),
+                        rect.center(),
+                        Align2::CENTER_CENTER,
                         s,
-                        self.circuit == i as u8,
-                    ) {
+                        BODY,
+                        if self.circuit == i as u8 {
+                            pal.accent_text
+                        } else if res.hovered() {
+                            pal.text
+                        } else {
+                            pal.muted
+                        },
+                    );
+                    if res.clicked() {
                         self.choose_circuit(i as u8);
                     }
-                    x += 5. + w;
+                    x += widths[i];
                 }
                 if self.circuit != 0
                     && button(
                         ui,
-                        box_at(r.min + vec2(x, 18.), 76., 32.),
+                        box_at(r.min + vec2(track.right() + 8., 18.), 76., 32.),
                         tr("Isolate"),
                         self.isolate,
                     )
@@ -283,7 +299,11 @@ impl Atlas {
                     35.,
                 );
                 let res = hit(ui, rect, name).on_hover_text(tip);
-                tile(ui, rect, if res.hovered() { pal.edge } else { pal.surface });
+                ui.painter().rect_filled(
+                    rect,
+                    10.,
+                    if res.hovered() { pal.edge } else { pal.surface },
+                );
                 icon(
                     ui,
                     rect.center(),
@@ -471,7 +491,15 @@ impl Atlas {
             ui.painter().circle_filled(point, 3., c);
             ui.painter()
                 .circle_stroke(point, 6., (1., c.gamma_multiply(0.7)));
-            tile(ui, rect, if active { pal.active } else { pal.chip });
+            tile(
+                ui,
+                rect,
+                if active {
+                    pal.accent.gamma_multiply(0.2)
+                } else {
+                    pal.chip
+                },
+            );
             ui.painter().rect_stroke(
                 rect,
                 pal.radius as f32,

@@ -60,11 +60,20 @@ impl Atlas {
                 i == self.mode
             };
             let res = hit(ui, r, ("mobile", i)).on_hover_text(tr(name));
-            tile(
-                ui,
-                r.shrink(4.),
-                if active { pal.active } else { pal.panel },
+            let cell = r.shrink(4.);
+            ui.painter().rect_filled(
+                cell,
+                12.,
+                if active {
+                    pal.accent.gamma_multiply(0.2)
+                } else {
+                    pal.surface
+                },
             );
+            if !active {
+                ui.painter()
+                    .rect_stroke(cell, 12., (1., pal.edge), StrokeKind::Inside);
+            }
             icon(
                 ui,
                 r.center(),
@@ -271,7 +280,7 @@ impl Atlas {
                 .size()
                 .x;
             let response = hit(ui, rect, "mobile-selection");
-            tile(ui, rect, pal.active);
+            tile(ui, rect, pal.accent.gamma_multiply(0.2));
             txt(
                 ui,
                 rect.center() + vec2(6., 0.),
