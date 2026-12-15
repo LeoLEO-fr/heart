@@ -17,18 +17,18 @@ created: 2026-12-16
 
 | Property | Value |
 |----------|-------|
-| **Framework** | {pytest 7.x / jest 29.x / vitest / go test / other} |
-| **Config file** | {path or "none — Wave 0 installs"} |
-| **Quick run command** | `{quick command}` |
-| **Full suite command** | `{full command}` |
+| **Framework** | cargo test (Rust 1.99.1, edition 2024) + criterion 0.8.2 bench targets |
+| **Config file** | Cargo.toml `[[bench]]` targets in simulation/ and anatomy/ (Wave 0 adds criterion dev-dep) |
+| **Quick run command** | `cargo test --locked --workspace` |
+| **Full suite command** | `cargo test --locked --workspace && cargo bench --workspace (smoke, single run)` |
 | **Estimated runtime** | ~1 seconds |
 
 ---
 
 ## Sampling Rate
 
-- **After every task commit:** Run `{quick run command}`
-- **After every plan wave:** Run `{full suite command}`
+- **After every task commit:** Run `cargo test --locked --workspace`
+- **After every plan wave:** Run `cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace`
 - **Before `/gsd-verify-work`:** Full suite must be green
 - **Max feedback latency:** 1 seconds
 
