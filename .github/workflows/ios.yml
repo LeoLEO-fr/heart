@@ -36,7 +36,7 @@ jobs:
   launch:
     needs: package
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +63,10 @@ jobs:
         with:
           pattern: mobile-*
           merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: preview-*
+          merge-multiple: true
       - name: Publish mobile preview
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,4 +77,4 @@ jobs:
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Pulse Atlas · iPhone and iPad preview $GITHUB_RUN_NUMBER" \
             --notes "The ARM64 Simulator ZIP runs in Xcode Simulator on Apple Silicon. The device IPA is unsigned and needs Apple provisioning and signing before installation. [Instructions](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/ios/README.md)." \
-            *.ipa *.zip SHA256SUMS
+            *.ipa *.zip SHA256SUMS iPhone.png iPad.png
