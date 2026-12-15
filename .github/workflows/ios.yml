@@ -7,15 +7,20 @@ permissions:
 
 jobs:
   package:
-    runs-on: macos-15
+    # Only the ARM64 Simulator needs an Apple Silicon host. Keep both launch
+    # checks on that machine so there is no second queue for macOS runners.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
         include:
           - kind: device
             target: aarch64-apple-ios
+            runner: macos-15-intel
           - kind: simulator
             target: aarch64-apple-ios-sim
+            runner: macos-15
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -31,23 +36,19 @@ jobs:
           name: mobile-${{ matrix.kind }}
           path: target/ios/*
           if-no-files-found: error
-  launch:
-    needs: package
-    runs-on: macos-15
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        family: [iPhone, iPad]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with:
-          name: mobile-simulator
-      - run: bash packaging/ios/smoke.sh Pulse-Atlas-iOS-Simulator-arm64.zip ${{ matrix.family }}
+      - name: Launch on iPhone Simulator
+        if: matrix.kind == 'simulator'
+        timeout-minutes: 25
+        run: bash packaging/ios/smoke.sh target/ios/Pulse-Atlas-iOS-Simulator-arm64.zip iPhone
+      - name: Launch on iPad Simulator
+        if: matrix.kind == 'simulator'
+        timeout-minutes: 25
+        run: bash packaging/ios/smoke.sh target/ios/Pulse-Atlas-iOS-Simulator-arm64.zip iPad
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && matrix.kind == 'simulator'
         with:
-          name: preview-${{ matrix.family }}
-          path: "${{ matrix.family }}.png"
+          name: preview-apple
+          path: |
+            iPhone.png
+            iPad.png
           if-no-files-found: error
