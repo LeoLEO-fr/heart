@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-12-16)
 
 **Core value:** Simulation stays physically correct and safe; every optimization is measured.
-**Current focus:** Phase 1 — Measurement Baseline
+**Current focus:** Phase 2 — Aggressive Safe Optimization
 
 ## Current Position
 
-Phase: 1 of 4 (Measurement Baseline)
+Phase: 2 of 4 (Aggressive Safe Optimization)
 Plan: 2 of 2 complete (01-01 wave 1, 01-02 wave 2)
-Status: Phase 1 executed — pending verification
-Last activity: 2026-12-16 — Phase 1 executed: waves 1-2 complete (commits a7ceb6b..eb67fe8), baseline recorded at HEAD ff1059c in .planning/baselines/phase1-baseline.md; gsd-verifier dispatched
+Status: Phase 1 COMPLETE (verified, bbb1cad) — Phase 2 ready to plan
+Last activity: 2026-12-16 — Phase 1 VERIFIED passed (10/10 must-haves, bbb1cad). Baseline: blood_init 5.7454 ms, cpu_particles 93.591 ms, atlas_build 2.7096 ms, mesh_vessels 27.891 ms; build 60.55 s; binary 76.15 MiB. Phase 2 planning begins.
 
 Progress: [██░░░░░░░░] 25%
 
@@ -73,7 +73,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Phase 1 executed; verifier pending. Resume: read 01-VERIFICATION.md (if present) -> close Phase 1 -> plan Phase 2 (Aggressive Safe Optimization). Backups live in /tmp/opencode/heart-plan-backups/.
+Stopped at: Phase 1 closed. Resume: plan-phase 2 (research -> patterns -> planner -> checker) -> execute -> verify. Backups live in /tmp/opencode/heart-plan-backups/.
 Resume file: None
 
 **Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.
