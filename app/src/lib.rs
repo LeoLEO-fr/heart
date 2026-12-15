@@ -58,7 +58,7 @@ pub fn init_logging(verbose: bool) {
 
 /// Android entry point: the NativeActivity glue (android-activity 0.6, via
 /// winit's re-export — glue version must match winit's pinned one) calls this
-/// on the app's main thread. Pattern per SPIKE.md / egui#5848 precedent.
+/// on the app's main thread. Pattern per egui#5848 precedent.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: winit::platform::android::activity::AndroidApp) {
