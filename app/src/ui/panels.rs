@@ -399,6 +399,31 @@ impl Atlas {
             TEAL,
         );
         let chart = Rect::from_min_max(r.min + vec2(200., 17.), r.max - vec2(24., 37.));
+        self.waveform(ui, chart);
+        left(
+            ui,
+            chart.left_bottom() + vec2(0., 18.),
+            tr("Educational ECG approximation  ·  Non-diagnostic"),
+            12.,
+            SUB,
+        );
+        for (i, n) in [3, 5, 8].into_iter().enumerate() {
+            if button(
+                ui,
+                box_at(
+                    chart.right_bottom() + vec2(-122. + 42. * i as f32, 6.),
+                    38.,
+                    23.,
+                ),
+                &format!("{n} {}", tr("s")),
+                self.history == n,
+            ) {
+                self.history = n;
+            }
+        }
+    }
+
+    pub(super) fn waveform(&self, ui: &Ui, chart: Rect) {
         tile(ui, chart, Color32::from_rgb(8, 17, 26));
         let scale = self.history as f32;
         for i in 1..self.history * 10 {
@@ -464,26 +489,5 @@ impl Atlas {
             .circle_filled(*points.last().unwrap(), 3., TEAL);
         ui.painter()
             .add(Shape::line(points, Stroke::new(1.7_f32, TEAL)));
-        left(
-            ui,
-            chart.left_bottom() + vec2(0., 18.),
-            tr("Educational ECG approximation  ·  Non-diagnostic"),
-            12.,
-            SUB,
-        );
-        for (i, n) in [3, 5, 8].into_iter().enumerate() {
-            if button(
-                ui,
-                box_at(
-                    chart.right_bottom() + vec2(-122. + 42. * i as f32, 6.),
-                    38.,
-                    23.,
-                ),
-                &format!("{n} {}", tr("s")),
-                self.history == n,
-            ) {
-                self.history = n;
-            }
-        }
     }
 }

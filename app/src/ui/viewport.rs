@@ -1,5 +1,24 @@
 use super::*;
 impl Atlas {
+    pub(super) fn choose_circuit(&mut self, i: u8) {
+        self.circuit = i;
+        self.following = false;
+        if i > 0 && self.anatomy.parts[self.selected].circuit != self.circuit {
+            self.selected = if i == 2 { an::RV } else { an::LV }
+        }
+        if i == 0 {
+            self.isolate = false
+        }
+    }
+    pub(super) fn toggle_follow(&mut self) {
+        self.following = !self.following;
+        if self.following {
+            self.mode = 0;
+            self.circuit = 0;
+            self.isolate = false;
+            self.cells = true;
+        }
+    }
     fn visible(&self, p: &an::Part) -> bool {
         (!self.isolate || self.circuit == 0 || self.circuit == p.circuit)
             && (p.kind != Kind::Lung || (self.mode == 0 && self.references))
@@ -130,18 +149,30 @@ impl Atlas {
         ));
         ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
             ui.set_clip_rect(r);
-            if self.mode != 2 && self.labels && !self.following {
+            if self.mode != 2
+                && self.labels
+                && !self.following
+                && r.width() >= 620.
+                && r.height() >= 390.
+            {
                 self.annotations(ui, r)
             }
             if self.presentation {
                 if button(
                     ui,
                     box_at(r.right_top() + vec2(-115., 18.), 98., 30.),
-                    tr("Exit   [F]"),
+                    if mobile::compact(r) {
+                        tr("Exit")
+                    } else {
+                        tr("Exit   [F]")
+                    },
                     false,
                 ) {
                     self.presentation = false
                 }
+                return;
+            }
+            if r.width() < 620. || r.height() < 390. {
                 return;
             }
             if self.mode != 2 {
@@ -160,14 +191,7 @@ impl Atlas {
                         s,
                         self.circuit == i as u8,
                     ) {
-                        self.circuit = i as u8;
-                        self.following = false;
-                        if i > 0 && self.anatomy.parts[self.selected].circuit != self.circuit {
-                            self.selected = if i == 2 { an::RV } else { an::LV }
-                        }
-                        if i == 0 {
-                            self.isolate = false
-                        }
+                        self.choose_circuit(i as u8);
                     }
                     x += 5. + w;
                 }
@@ -191,13 +215,7 @@ impl Atlas {
                     },
                     self.following,
                 ) {
-                    self.following = !self.following;
-                    if self.following {
-                        self.mode = 0;
-                        self.circuit = 0;
-                        self.isolate = false;
-                        self.cells = true;
-                    }
+                    self.toggle_follow();
                 }
             } else {
                 left(

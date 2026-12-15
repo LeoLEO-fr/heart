@@ -4,6 +4,10 @@ A native, offline educational simulator of pulmonary and systemic circulation. T
 
 ![Pulse Atlas anatomy, heart section, microscopy and pulmonary circulation](docs/Preview.png)
 
+## iPhone and iPad
+
+[Mobile builds and installation](packaging/ios/README.md) cover iOS and iPadOS 15+, touch controls, Apple Silicon Simulator and device signing. The mobile preview ships separately from the desktop releases. The device IPA requires Apple signing.
+
 ## Launch
 
 On first launch the interface opens in Russian. Click the sliders beside Pause, then choose **Язык → Ελληνικά** or **English**. The app saves your choice. Use `--el` or `--en` to start the current session in Greek or English. Add `--verbose` to log everything to the terminal (debug and trace); without it, only normal info and warnings are shown. The standard `RUST_LOG` variable overrides both.

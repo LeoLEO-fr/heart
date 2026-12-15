@@ -51,7 +51,17 @@ impl Camera {
         let t = 1. - (-dt * 10.).exp();
         let g = &mut self.goal;
         let d = resp.drag_delta();
-        if resp.dragged_by(egui::PointerButton::Primary) {
+        let gesture = resp.ctx.input(|i| i.multi_touch()).filter(|touch| {
+            resp.rect.contains(touch.start_pos)
+                && (resp.dragged() || resp.hovered() || resp.is_pointer_button_down_on())
+        });
+        if let Some(touch) = gesture {
+            let pan = touch.translation_delta;
+            g.distance = (g.distance / touch.zoom_delta.max(0.01)).clamp(0.4, 650.);
+            g.center += g.rotation()
+                * Vec3::new(-pan.x, pan.y, 0.)
+                * (0.685 * g.distance / resp.rect.height());
+        } else if resp.dragged_by(egui::PointerButton::Primary) {
             g.yaw -= d.x * 0.008;
             g.pitch += d.y * 0.008;
         } else if resp.dragged() {

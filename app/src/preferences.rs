@@ -5,7 +5,7 @@ fn directory() -> io::Result<PathBuf> {
         return Ok(env::temp_dir().join(format!("pulse-atlas-test-{}", std::process::id())));
     }
     let home = || env::var_os("HOME").map(PathBuf::from);
-    let root = if cfg!(target_os = "macos") {
+    let root = if cfg!(target_vendor = "apple") {
         home().map(|p| p.join("Library/Application Support"))
     } else if cfg!(windows) {
         env::var_os("APPDATA").map(PathBuf::from)

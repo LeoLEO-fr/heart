@@ -253,6 +253,7 @@ pub(super) fn translate(key: &str) -> &str {
         "Educational ECG approximation  ·  Non-diagnostic" => {
             "Εκπαιδευτικό ΗΚΓ  ·  Χωρίς διαγνωστική χρήση"
         }
+        "Exit" => "Έξοδος",
         "Exit   [F]" => "Έξοδος   [F]",
         "Combined" => "Και οι δύο",
         "Systemic" => "Μεγάλη",

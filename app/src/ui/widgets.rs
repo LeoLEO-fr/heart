@@ -153,6 +153,14 @@ pub fn icon(ui: &Ui, c: Pos2, name: &str, color: Color32) {
             path(&[(0., -2.), (0., 2.)]);
             path(&[(-4., 9.), (0., 2.), (4., 9.)]);
         }
+        "settings" => {
+            paint.circle_stroke(c, 7., stroke);
+            paint.circle_stroke(c, 2.5, stroke);
+            for i in 0..8 {
+                let d = Vec2::angled(i as f32 * std::f32::consts::FRAC_PI_4);
+                paint.line_segment([c + d * 7., c + d * 10.], stroke);
+            }
+        }
         "sliders" => {
             for (y, x) in [(-6., 3.), (0., -3.), (6., 1.)] {
                 path(&[(-8., y), (8., y)]);

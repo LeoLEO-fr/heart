@@ -1,0 +1,76 @@
+name: iOS and iPadOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: device
+            target: aarch64-apple-ios
+          - kind: simulator
+            target: aarch64-apple-ios-sim
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          cache-on-failure: true
+      - run: bash packaging/ios/package.sh ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mobile-${{ matrix.kind }}
+          path: target/ios/*
+          if-no-files-found: error
+  launch:
+    needs: package
+    runs-on: macos-15
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: mobile-simulator
+      - run: bash packaging/ios/smoke.sh Pulse-Atlas-iOS-Simulator-arm64.zip ${{ matrix.family }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: preview-${{ matrix.family }}
+          path: "*.png"
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: launch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mobile-*
+          merge-multiple: true
+      - name: Publish mobile preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="ios-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:8}"
+          sha256sum *.ipa *.zip > SHA256SUMS
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Pulse Atlas · iPhone and iPad preview $GITHUB_RUN_NUMBER" \
+            --notes "The ARM64 Simulator ZIP runs in Xcode Simulator on Apple Silicon. The device IPA is unsigned and needs Apple provisioning and signing before installation. [Instructions](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/ios/README.md)." \
+            *.ipa *.zip SHA256SUMS

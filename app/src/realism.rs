@@ -29,6 +29,10 @@ impl Realism {
     }
     pub fn load(software: bool) -> Self {
         let saved = preferences::load("realism");
+        // Avoid decoding both full-resolution maps and dense geometry on first launch.
+        if cfg!(target_os = "ios") && saved.is_empty() && !software {
+            return Self::Medium;
+        }
         Self::choose(
             &saved,
             software,

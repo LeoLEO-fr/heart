@@ -9,6 +9,7 @@ use eframe::{egui::*, egui_wgpu};
 use simulation::{Cell, Sim, blood::Blood};
 use std::{sync::Arc, time::Instant};
 use tracing::{debug, info, warn};
+mod mobile;
 mod panels;
 mod viewport;
 mod widgets;
@@ -28,6 +29,8 @@ const MODES: [&str; 3] = ["Anatomy", "Heart section", "Microscopy"];
 pub struct Atlas {
     anatomy: Arc<an::Atlas>,
     pub(crate) realism: Realism,
+    safe_area: Margin,
+    controls: bool,
     settings: bool,
     save_failed: bool,
     blood: Arc<Blood>,
@@ -136,6 +139,8 @@ impl Atlas {
                 tracer_backend,
                 software,
                 realism,
+                safe_area: Margin::ZERO,
+                controls: false,
                 settings: false,
                 save_failed: false,
                 extra: false,
@@ -239,6 +244,7 @@ impl Atlas {
         if ctx.input(|i| i.key_pressed(Key::F)) {
             self.presentation = !self.presentation
         }
+        let safe = ctx.screen_rect() - self.safe_area;
         if self.settings {
             let mut open = true;
             Window::new(tr("Settings"))
@@ -246,9 +252,15 @@ impl Atlas {
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
-                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .constrain_to(safe)
+                .anchor(
+                    Align2::CENTER_CENTER,
+                    safe.center() - ctx.screen_rect().center(),
+                )
+                .vscroll(true)
+                .max_height(safe.height() - 56.)
                 .show(ctx, |ui| {
-                    ui.set_min_width(304.);
+                    ui.set_width((safe.width() - 30.).min(320.));
                     ui.label(tr("Language"));
                     ui.horizontal(|ui| {
                         let mut language = crate::locale::current();
@@ -296,7 +308,12 @@ impl Atlas {
             self.settings = open;
         }
         CentralPanel::default().frame(egui_frame()).show(ctx, |ui| {
-            let all = ui.max_rect();
+            let all = ui.max_rect() - self.safe_area;
+            if mobile::compact(all) {
+                self.compact_layout(ui, all, dt);
+                return;
+            }
+            self.controls = false;
             let top = all.top() + if self.presentation { 0. } else { 66. };
             let right = all.right()
                 - if self.presentation {
@@ -340,7 +357,11 @@ fn egui_frame() -> eframe::egui::Frame {
     eframe::egui::Frame::NONE.fill(BG)
 }
 impl eframe::App for Atlas {
-    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        #[cfg(target_os = "ios")]
+        {
+            self.safe_area = mobile::insets(_frame, ctx.zoom_factor());
+        }
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f32().min(0.1);
         self.last = now;
@@ -355,6 +376,11 @@ impl eframe::App for Atlas {
 }
 #[cfg(test)]
 impl Atlas {
+    pub fn check_mobile(&self, idx: usize) {
+        assert_eq!(self.mode, idx.min(2));
+        assert_eq!(self.controls, idx >= 3);
+        assert_eq!(self.settings, idx == 4);
+    }
     pub fn check_mode(&self, idx: usize) {
         assert_eq!(self.settings, idx == 8);
         if idx >= 9 {

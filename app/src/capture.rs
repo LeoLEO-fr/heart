@@ -23,7 +23,14 @@ fn capture() {
     let mut renderer = egui_wgpu::Renderer::new(&d, format, Some(depth), 4, false);
     let (mut app, gpu) = Atlas::new(&ctx, &d, format, &adapter);
     renderer.callback_resources.insert(gpu);
-    let (w, h) = if std::env::var_os("SMALL").is_some() {
+    let phone = std::env::var("PULSE_PHONE").ok();
+    let (w, h) = if let Some(size) = &phone {
+        if size == "landscape" {
+            (832, 390)
+        } else {
+            (384, 844)
+        }
+    } else if std::env::var_os("SMALL").is_some() {
         (960, 660)
     } else {
         (1408, 940)
@@ -64,7 +71,7 @@ fn capture() {
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    for (index, name) in [
+    let desktop = [
         "thorax",
         "heart",
         "micro",
@@ -76,10 +83,16 @@ fn capture() {
         "settings",
         "section-low",
         "section-medium",
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    ];
+    let mobile = [
+        "phone",
+        "phone-heart",
+        "phone-micro",
+        "phone-controls",
+        "phone-settings",
+    ];
+    let screens: &[&str] = if phone.is_some() { &mobile } else { &desktop };
+    for (index, name) in screens.iter().enumerate() {
         use crate::realism::Realism;
         app.realism = match index {
             0..=5 => Realism::High,
@@ -104,9 +117,20 @@ fn capture() {
                     modifiers: Default::default(),
                 });
             }
-            if (matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
-                || (matches!(index, 3 | 5) && (n == 5 || n == 6))
-                || (index == 4 && matches!(n, 5..=12))
+            if phone.is_some() && matches!(n, 1 | 2) {
+                let col = [0., 1., 2., 4., 5.][index];
+                let pos = egui::pos2(w as f32 / 2. + (col - 3.) * (w as f32 / 7.).min(84.), 25.);
+                input.events.push(egui::Event::PointerMoved(pos));
+                input.events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: n == 1,
+                    modifiers: Default::default(),
+                });
+            } else if phone.is_none()
+                && ((matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
+                    || (matches!(index, 3 | 5) && (n == 5 || n == 6))
+                    || (index == 4 && matches!(n, 5..=12)))
             {
                 let pos = if index == 9 {
                     egui::pos2((w as f32 * 0.27).max(213.) + 175., 30.)
@@ -204,6 +228,10 @@ fn capture() {
             .get::<crate::renderer::Gpu>()
             .unwrap()
             .assert_parity(&d, &q);
-        app.check_mode(index);
+        if phone.is_some() {
+            app.check_mobile(index);
+        } else {
+            app.check_mode(index);
+        }
     }
 }
