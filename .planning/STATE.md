@@ -10,24 +10,24 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 1 of 4 (Measurement Baseline)
-Plan: 0 of 2 in current phase (01-01 wave 1, 01-02 wave 2)
-Status: Ready to execute (plans verified, revision loop closed at iteration 3)
-Last activity: 2026-12-16 — Mission paused by user request. Plan-phase Phase 1 at revision loop iteration 2 (both planner + checker subagents cancelled mid-work).
+Plan: 2 of 2 complete (01-01 wave 1, 01-02 wave 2)
+Status: Phase 1 executed — pending verification
+Last activity: 2026-12-16 — Phase 1 executed: waves 1-2 complete (commits a7ceb6b..eb67fe8), baseline recorded at HEAD ff1059c in .planning/baselines/phase1-baseline.md; gsd-verifier dispatched
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: —
-- Total execution time: 0 hours
+- Total plans completed: 2
+- Average duration: ~8.5 min
+- Total execution time: ~0.3 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 1 | 2 | ~17 min | ~8.5 min |
 
 **Recent Trend:**
 - Last 5 plans: none yet
@@ -45,6 +45,12 @@ Progress: [░░░░░░░░░░] 0%
 ### Pending Todos
 
 None yet.
+
+### Phase 1 baseline (recorded 2026-12-16, HEAD ff1059c — see .planning/baselines/phase1-baseline.md)
+
+- blood_init 5.7454 ms · cpu_particles 93.591 ms (≈85.6M cells/s) · atlas_build 2.7096 ms · mesh_vessels 27.891 ms
+- Peak RSS: 19.8 MB / 24.5 MB / 74.9 MB · clean-build 60.55 s · binary 76.15 MiB (not stripped)
+- Gates green on execution-time HEAD: fmt 0, clippy 0, test 28 passed/1 ignored
 
 ### Baseline (2026-12-16, HEAD e1947f0)
 
@@ -67,7 +73,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Phase 1 planning COMPLETE (plans verified @ cf36fb5). Resume: execute-phase wave 1 (01-01 via gsd-executor) -> wave 2 (01-02) -> gsd-verifier. Backups live in /tmp/opencode/heart-plan-backups/.
+Stopped at: Phase 1 executed; verifier pending. Resume: read 01-VERIFICATION.md (if present) -> close Phase 1 -> plan Phase 2 (Aggressive Safe Optimization). Backups live in /tmp/opencode/heart-plan-backups/.
 Resume file: None
 
 **Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.

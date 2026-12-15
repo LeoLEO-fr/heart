@@ -7,7 +7,7 @@
 
 ### Performance
 
-- [ ] **PERF-01**: Criterion benchmark baseline recorded for simulation and anatomy hot paths (latency, throughput), with environment metadata (compiler, target, profile, hardware)
+- [x] **PERF-01**: Criterion benchmark baseline recorded for simulation and anatomy hot paths (latency, throughput), with environment metadata (compiler, target, profile, hardware)
 - [ ] **PERF-02**: Hot-path optimizations land with measured before/after improvement and no test regressions
 
 ### Memory
@@ -43,14 +43,14 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PERF-01 | Phase 1 | Pending |
+| PERF-01 | Phase 1 | Complete |
 | PERF-02 | Phase 2 | Pending |
 | MEM-01 | Phase 2 | Pending |
-| MEM-02 | Phase 1, 2 | Pending |
+| MEM-02 | Phase 1, 2 | Partial (measured at baseline; reduction pending Phase 2) |
 | DEP-01 | Phase 2 | Pending |
 | BUILD-01 | Phase 2 | Pending |
 | SAFETY-01 | all | Pending |
-| VER-01 | all | Pending |
+| VER-01 | all | Partial (baseline green recorded; ongoing per change group) |
 | EXP-01 | Phase 4 | Pending |
 | EXP-02 | Phase 4 | Pending |
 
