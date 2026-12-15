@@ -7,3 +7,13 @@ license.workspace = true
 [dependencies]
 glam.workspace = true
 bytemuck.workspace = true
+
+# Mission baseline requirement (PERF-01): Criterion bench harness. Minimal feature
+# footprint (cargo_bench_support only) avoids the rayon/plotters/gnuplot dep chain;
+# CI does not run benches. (D-01, D-10)
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "atlas_build"
+harness = false
