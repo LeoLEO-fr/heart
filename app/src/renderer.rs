@@ -139,10 +139,11 @@ impl Model {
         frame: &Buffer,
         bindings: &BindGroupLayout,
         a: &anatomy::Atlas,
+        pixels: &mut Option<crate::exterior::PixelCache>,
         level: Realism,
         cutaway: bool,
     ) -> Self {
-        let (mesh, textures) = crate::exterior::load(d, q, a, level, cutaway);
+        let (mesh, textures) = crate::exterior::load(d, q, a, level, cutaway, pixels);
         let sampler = d.create_sampler(&SamplerDescriptor {
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
@@ -190,6 +191,10 @@ pub struct Gpu {
     bindings: BindGroupLayout,
     atlas: std::sync::Arc<anatomy::Atlas>,
     model: Option<Model>,
+    // T1: active-variant decoded pixels. Evictable on ANY (Realism, cutaway)
+    // change (deliberate difference from vessels' High-only eviction) — mirrors
+    // the vessels Option-slot shape but lock-free (render thread only).
+    pixels: Option<crate::exterior::PixelCache>,
     // Low and Medium share vessel geometry. Build each resolution on first use.
     vessels: [Option<Geometry>; 2],
     sky: RenderPipeline,
@@ -324,6 +329,7 @@ impl Gpu {
         let gpu = Self {
             frame,
             model: None,
+            pixels: None,
             vessels: [None, None],
             sky: make("sky", false),
             solid: make("organ", true),
@@ -406,19 +412,25 @@ impl CallbackTrait for Draw {
             {
                 g.vessels = [None, None];
             }
-            g.model = Some(Model::new(
+            // T1: pixel eviction fires on ANY (level, cutaway) change —
+            // active-variant-only (deliberate difference from vessels' High-only
+            // eviction). Drops the previous variant's pixels before the rebuild.
+            g.pixels = None;
+            let model = Model::new(
                 d,
                 q,
                 &g.frame,
                 &g.bindings,
                 &g.atlas,
+                &mut g.pixels,
                 self.realism,
                 cutaway,
-            ));
+            );
+            g.model = Some(model);
             debug!(
                 realism = self.realism.name(),
                 cutaway,
-                retained_bytes = crate::exterior::retained_bytes(),
+                retained_bytes = crate::exterior::retained_bytes(g.pixels.as_ref()),
                 "anatomy model built"
             );
         }

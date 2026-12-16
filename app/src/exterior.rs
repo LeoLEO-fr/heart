@@ -1,6 +1,7 @@
 //! Grab3D's CC0 exterior. The asset is embedded so the desktop app stays offline.
 use anatomy::{Mesh, Vertex};
 use glam::Vec3;
+use crate::realism::Realism;
 use image::RgbaImage;
 use std::sync::OnceLock;
 use tracing::debug;
@@ -96,10 +97,11 @@ static HEART_FULL: OnceLock<(Mesh, [&'static [u8]; 3])> = OnceLock::new();
 static CUTAWAY_FULL: OnceLock<(Mesh, [&'static [u8]; 3])> = OnceLock::new();
 static CUTAWAY_MEDIUM: OnceLock<Mesh> = OnceLock::new();
 static OVERVIEW_MESH: OnceLock<Mesh> = OnceLock::new();
-static HIGH_HEART_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
-static HIGH_CUTAWAY_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
-static CUT_MEDIUM_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
-static OVERVIEW_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
+// T1: the four pixel caches are NOT OnceLock anymore. The never-evictable
+// HIGH_*_PIXELS / CUT_MEDIUM_PIXELS / OVERVIEW_PIXELS statics are replaced by
+// an active-variant-only evictable table hosted on Gpu (renderer.rs) — visiting
+// both High variants no longer coexists 384 MiB of RgbaImage. Mesh OnceLocks
+// stay as-is (mesh eviction is wave 3, 05-03).
 
 fn mesh_clone(m: &Mesh) -> Mesh {
     Mesh {
@@ -171,6 +173,81 @@ fn overview_mesh() -> &'static Mesh {
     })
 }
 
+/// The ACTIVE variant's decoded pixels (T1). Keyed on (Realism, cutaway) — the
+/// same identity pair Model uses (renderer.rs) — never on UI mode (modes 0/2
+/// share the non-cutaway set). Hosted on Gpu (single render thread) so eviction
+/// needs no lock: the vessels Option-slot precedent (renderer.rs:193/:401-404).
+pub struct PixelCache {
+    key: (Realism, bool),
+    images: [RgbaImage; 3],
+}
+
+/// Build-on-first-use keyed pixel set (vessels get_or_insert_with shape). A key
+/// mismatch DROPS the previous variant's images (eviction) and decodes the new
+/// one; a key match reuses without re-decoding. Called only from load() on the
+/// render thread — lock-free (PATTERNS Pitfall 2 is moot on this route).
+fn pixel_set(key: (Realism, bool), table: &mut Option<PixelCache>) -> &[RgbaImage; 3] {
+    let matches = table.as_ref().is_some_and(|cache| cache.key == key);
+    if !matches {
+        *table = Some(PixelCache {
+            key,
+            images: decode_variant_pixels(key),
+        });
+    }
+    &table.as_ref().expect("pixel set just stored").images
+}
+
+/// Decode the three material maps for one variant. Low never reaches here —
+/// load() returns blank 1×1 textures first (Pitfall 5).
+fn decode_variant_pixels(key: (Realism, bool)) -> [RgbaImage; 3] {
+    match key {
+        (Realism::High, true) => cutaway_full().1.map(decode_jpeg),
+        (Realism::High, false) => heart_full().1.map(decode_jpeg),
+        (Realism::Medium, true) => [
+            decode_jpeg(include_bytes!("../assets/cut-color.jpg").as_slice()),
+            decode_jpeg(include_bytes!("../assets/cut-normal.jpg").as_slice()),
+            decode_jpeg(include_bytes!("../assets/cut-surface.jpg").as_slice()),
+        ],
+        (Realism::Medium, false) => [
+            decode_jpeg(include_bytes!("../assets/color.jpg").as_slice()),
+            decode_jpeg(include_bytes!("../assets/normal.jpg").as_slice()),
+            decode_jpeg(include_bytes!("../assets/surface.jpg").as_slice()),
+        ],
+        (Realism::Low, _) => unreachable!("Low variant uses blank textures, no pixel set"),
+    }
+}
+
+/// Select the variant's mesh + pixel set (pure CPU, no GPU). Low yields the
+/// procedural mesh and NO pixel set (blank textures are created by load()).
+/// Pixel sets go through the evictable table (T1): only the active variant's
+/// pixels are retained.
+fn variant_assets<'t>(
+    a: &anatomy::Atlas,
+    level: Realism,
+    section: bool,
+    pixels: &'t mut Option<PixelCache>,
+) -> (Mesh, Option<&'t [RgbaImage; 3]>) {
+    match level {
+        Realism::Low => (Mesh::heart(a, false), None),
+        Realism::High if section => {
+            let cached = cutaway_full();
+            (mesh_clone(&cached.0), Some(pixel_set((level, section), pixels)))
+        }
+        Realism::High => {
+            let cached = heart_full();
+            (mesh_clone(&cached.0), Some(pixel_set((level, section), pixels)))
+        }
+        Realism::Medium if section => (
+            mesh_clone(cutaway_medium_mesh()),
+            Some(pixel_set((level, section), pixels)),
+        ),
+        Realism::Medium => (
+            mesh_clone(overview_mesh()),
+            Some(pixel_set((level, section), pixels)),
+        ),
+    }
+}
+
 /// Public decode entry point for the asset_decode bench (D-13 instrument).
 /// Memoized full-detail HEART parse+decode+maps; cache hits reconstruct the
 /// mesh Vecs (memcpy) instead of re-parsing. Same entry point before/after.
@@ -183,11 +260,12 @@ pub fn load(
     d: &Device,
     q: &Queue,
     a: &anatomy::Atlas,
-    level: crate::realism::Realism,
+    level: Realism,
     section: bool,
+    pixels: &mut Option<PixelCache>,
 ) -> (Mesh, [TextureView; 3]) {
-    use crate::realism::Realism;
-    if level == Realism::Low {
+    let (mesh, px) = variant_assets(a, level, section, pixels);
+    let Some(px) = px else {
         // The shared shader requires texture bindings even for untextured geometry.
         let blank = d.create_texture(&TextureDescriptor {
             label: Some("Unused heart bindings"),
@@ -204,44 +282,15 @@ pub fn load(
             view_formats: &[],
         });
         return (
-            Mesh::heart(a, false),
+            mesh,
             std::array::from_fn(|_| blank.create_view(&Default::default())),
         );
-    }
-    let (mesh, pixels): (Mesh, &[RgbaImage]) = if level == Realism::High {
-        if section {
-            let cached = cutaway_full();
-            let px: &[RgbaImage] = HIGH_CUTAWAY_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
-            (mesh_clone(&cached.0), px)
-        } else {
-            let cached = heart_full();
-            let px: &[RgbaImage] = HIGH_HEART_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
-            (mesh_clone(&cached.0), px)
-        }
-    } else if section {
-        let px: &[RgbaImage] = CUT_MEDIUM_PIXELS.get_or_init(|| {
-            [
-                decode_jpeg(include_bytes!("../assets/cut-color.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/cut-normal.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/cut-surface.jpg").as_slice()),
-            ]
-        });
-        (mesh_clone(cutaway_medium_mesh()), px)
-    } else {
-        let px: &[RgbaImage] = OVERVIEW_PIXELS.get_or_init(|| {
-            [
-                decode_jpeg(include_bytes!("../assets/color.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/normal.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/surface.jpg").as_slice()),
-            ]
-        });
-        (mesh_clone(overview_mesh()), px)
     };
-    let textures: [TextureView; 3] = std::array::from_fn(|i| upload_texture(d, q, &pixels[i]));
+    let textures: [TextureView; 3] = std::array::from_fn(|i| upload_texture(d, q, &px[i]));
     debug!(
         realism = level.name(),
         section,
-        retained_bytes = retained_bytes(),
+        retained_bytes = retained_bytes(pixels.as_ref()),
         "exterior assets loaded"
     );
     (mesh, textures)
@@ -296,9 +345,11 @@ fn cutaway_assets() {
 }
 
 /// Deterministic retained-cache bytes (blood.rs storage_bytes pattern):
-/// populated OnceLock slots × their exact sizes. Complements RSS — answers
-/// WHICH caches are populated without wall-clock or allocator introspection.
-pub fn retained_bytes() -> usize {
+/// populated mesh OnceLock slots × their exact sizes PLUS the ACTIVE pixel
+/// table (T1 — only the active variant's pixels are retained; the four
+/// never-evictable pixel OnceLocks are gone). Complements RSS — answers WHICH
+/// caches are populated without wall-clock or allocator introspection.
+pub fn retained_bytes(pixels: Option<&PixelCache>) -> usize {
     let mut bytes = 0;
     if let Some((mesh, _)) = HEART_FULL.get() {
         bytes += mesh_bytes(mesh);
@@ -312,15 +363,8 @@ pub fn retained_bytes() -> usize {
     if let Some(mesh) = OVERVIEW_MESH.get() {
         bytes += mesh_bytes(mesh);
     }
-    for pixels in [
-        &HIGH_HEART_PIXELS,
-        &HIGH_CUTAWAY_PIXELS,
-        &CUT_MEDIUM_PIXELS,
-        &OVERVIEW_PIXELS,
-    ] {
-        if let Some(images) = pixels.get() {
-            bytes += images.iter().map(pixel_bytes).sum::<usize>();
-        }
+    if let Some(cache) = pixels {
+        bytes += cache.images.iter().map(pixel_bytes).sum::<usize>();
     }
     bytes
 }
@@ -333,22 +377,51 @@ fn pixel_bytes(img: &RgbaImage) -> usize {
     img.width() as usize * img.height() as usize * 4
 }
 
-/// T1 RED gate (consolidated, order-safe — populates the cache statics in a
-/// controlled sequence so parallel cargo-test runs never race on them): pixel
-/// retention must be ACTIVE-variant-only. The current never-evictable OnceLock
-/// design retains BOTH High variants once both are visited (384 MiB
-/// coexistence), so the active-only assertion FAILS until the evictable
-/// PixelCache table lands. GREEN re-expresses it against that table.
+/// T1 GREEN: pixel retention is ACTIVE-variant-only (consolidated, order-safe —
+/// the pixel table is a LOCAL variable and the mesh statics are populated in a
+/// controlled sequence, so parallel cargo-test runs never race on shared state).
 #[test]
 fn pixel_retention_is_active_variant_only() {
-    let heart = heart_full();
-    let heart_px = HIGH_HEART_PIXELS.get_or_init(|| heart.1.map(decode_jpeg));
-    let cut = cutaway_full();
-    let cut_px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cut.1.map(decode_jpeg));
-    let sum = |imgs: &[RgbaImage]| imgs.iter().map(pixel_bytes).sum::<usize>();
-    let one_set = sum(heart_px);
-    assert_eq!(one_set, 3 * 4096 * 4096 * 4); // 192 MiB per High variant (arithmetic)
-    // DESIRED: only the active variant's pixels are retained (192 MiB), never
-    // the 384 MiB both-variant coexistence. FAILS on the OnceLock design.
-    assert_eq!(sum(heart_px) + sum(cut_px), one_set);
+    use crate::realism::Realism;
+    let mut table: Option<PixelCache> = None;
+    let one_set = 3 * 4096 * 4096 * 4; // 192 MiB per High variant
+
+    // Variant A (High heart): build; retained pixels = one set (192 MiB).
+    let a = pixel_set((Realism::High, false), &mut table);
+    assert_eq!(a.iter().map(pixel_bytes).sum::<usize>(), one_set);
+    assert_eq!(table.as_ref().unwrap().key, (Realism::High, false));
+
+    // Switch to variant B (High cutaway): A's set is DROPPED — retained pixels
+    // reflect ONLY the active variant (B), never the 384 MiB coexistence.
+    let b = pixel_set((Realism::High, true), &mut table);
+    assert_eq!(b.iter().map(pixel_bytes).sum::<usize>(), one_set);
+    assert_eq!(table.as_ref().unwrap().key, (Realism::High, true));
+    assert_eq!(
+        table.as_ref().unwrap().images.iter().map(pixel_bytes).sum::<usize>(),
+        one_set // 192 MiB active-only, NOT 384 MiB coexistence
+    );
+
+    // Key match reuses without re-decoding (same stored set, same key).
+    let reuse = pixel_set((Realism::High, true), &mut table);
+    assert_eq!(reuse.iter().map(pixel_bytes).sum::<usize>(), one_set);
+    assert_eq!(table.as_ref().unwrap().key, (Realism::High, true));
+
+    // Low variant: NO pixel set populated (Pitfall 5) — blank textures only.
+    let atlas = anatomy::Atlas::build();
+    let mut low: Option<PixelCache> = None;
+    let (_, low_px) = variant_assets(&atlas, Realism::Low, false, &mut low);
+    assert!(low_px.is_none());
+    assert!(low.is_none());
+    let (_, low_cut) = variant_assets(&atlas, Realism::Low, true, &mut low);
+    assert!(low_cut.is_none());
+    assert!(low.is_none());
+
+    // retained_bytes() aggregate: populated mesh slots + ACTIVE pixels only.
+    // pixel_set populated HEART_FULL + CUTAWAY_FULL meshes above.
+    let heart_mesh = mesh_bytes(&HEART_FULL.get().unwrap().0);
+    let cut_mesh = mesh_bytes(&CUTAWAY_FULL.get().unwrap().0);
+    let active_pixels =
+        table.as_ref().unwrap().images.iter().map(pixel_bytes).sum::<usize>();
+    assert_eq!(retained_bytes(table.as_ref()), heart_mesh + cut_mesh + active_pixels);
+    assert_eq!(active_pixels, one_set); // pixels active-only, not coexisting
 }

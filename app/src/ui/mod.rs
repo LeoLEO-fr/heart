@@ -460,7 +460,8 @@ impl eframe::App for Atlas {
         if !self.steady {
             self.steady = true;
             info!(
-                retained_bytes = crate::exterior::retained_bytes(),
+                // Fires before the lazy Model::new build, so no pixel table yet.
+                retained_bytes = crate::exterior::retained_bytes(None),
                 "ui steady"
             );
         }
