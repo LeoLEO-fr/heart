@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 
 Phase: 5 — Runtime Memory Optimization (v1.1) — Wave 1 COMPLETE (baseline measured on main: startup VmHWM ~1.24 GB, steady 871-933 MiB; T1 worth -192/-384 MiB; honest ceiling: <=400 MB peak unreachable on current main)
 Plan: —
-Status: Executing Phase 5 — Waves 1-3 done (HEAD 4f533c7); T1 REJECTED (reverted), T2 KEEP-AS-IS, T3 NO-JUSTIFIED-CHANGE — all documented negative results; Wave 4 (phase-gate + RAM verdicts) next
-Last activity: 2026-12-16 — Wave 3: T2/T3 gates resolved to no-change verdicts (mesh keep-as-is: <5% of RSS, unresolvable under volatility; T3 ordering already optimal). Measured at HEAD: peak VmHWM 1,241,332 kB, steady 893,240 kB, transient ~340 MiB. ≤400 MB peak unreachable — honest ceiling ~1.2 GB; arena/baseline floor (~240-650 MiB) dominates
+Status: Executing Phase 5 — all 4 waves done (HEAD 03cc1c5); phase-gate record committed (c7a8f14); RAM-01 delivered, RAM-02 honest ceiling documented (target unreachable on current main), RAM-03 delivered; VERIFICATION next
+Last activity: 2026-12-16 — Wave 4 phase-gate record (c7a8f14): fresh gates green at ac94121, 35 passed/0 failed/1 ignored; RAM-01 DELIVERED (baseline on main), RAM-02 TARGET NOT MET — honest ceiling documented (peak 1.24 GB measured; arena/baseline floor dominates; T1 rejected, T2/T3 no-change), RAM-03 DELIVERED (safety/physiology/capture parity intact)
 
 ## Performance Metrics
 
