@@ -333,20 +333,22 @@ fn pixel_bytes(img: &RgbaImage) -> usize {
     img.width() as usize * img.height() as usize * 4
 }
 
+/// T1 RED gate (consolidated, order-safe — populates the cache statics in a
+/// controlled sequence so parallel cargo-test runs never race on them): pixel
+/// retention must be ACTIVE-variant-only. The current never-evictable OnceLock
+/// design retains BOTH High variants once both are visited (384 MiB
+/// coexistence), so the active-only assertion FAILS until the evictable
+/// PixelCache table lands. GREEN re-expresses it against that table.
 #[test]
-fn retained_bytes_tracks_populated_slots() {
-    assert_eq!(retained_bytes(), 0);
-    heart_full();
-    let cached = HEART_FULL.get().unwrap();
-    let heart_bytes = mesh_bytes(&cached.0);
-    assert_eq!(retained_bytes(), heart_bytes);
-    // Coexistence evidence: OnceLock never evicts, so populating the cutaway
-    // slot ADDS to the retained total — both High variants coexist once
-    // Heart section is visited. Measures the cutaway mesh + pixel slots.
+fn pixel_retention_is_active_variant_only() {
+    let heart = heart_full();
+    let heart_px = HIGH_HEART_PIXELS.get_or_init(|| heart.1.map(decode_jpeg));
     let cut = cutaway_full();
-    let cut_mesh = mesh_bytes(&cut.0);
-    let px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cut.1.map(decode_jpeg));
-    let px_bytes = px.iter().map(pixel_bytes).sum::<usize>();
-    assert_eq!(retained_bytes(), heart_bytes + cut_mesh + px_bytes);
-    assert_eq!(px_bytes, 3 * 4096 * 4096 * 4); // 3 × 4096² RGBA = 192 MiB
+    let cut_px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cut.1.map(decode_jpeg));
+    let sum = |imgs: &[RgbaImage]| imgs.iter().map(pixel_bytes).sum::<usize>();
+    let one_set = sum(heart_px);
+    assert_eq!(one_set, 3 * 4096 * 4096 * 4); // 192 MiB per High variant (arithmetic)
+    // DESIRED: only the active variant's pixels are retained (192 MiB), never
+    // the 384 MiB both-variant coexistence. FAILS on the OnceLock design.
+    assert_eq!(sum(heart_px) + sum(cut_px), one_set);
 }
