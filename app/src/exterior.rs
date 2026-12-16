@@ -338,7 +338,15 @@ fn retained_bytes_tracks_populated_slots() {
     assert_eq!(retained_bytes(), 0);
     heart_full();
     let cached = HEART_FULL.get().unwrap();
-    let expected =
-        cached.0.vertices.len() * size_of::<Vertex>() + cached.0.indices.len() * size_of::<u32>();
-    assert_eq!(retained_bytes(), expected);
+    let heart_bytes = mesh_bytes(&cached.0);
+    assert_eq!(retained_bytes(), heart_bytes);
+    // Coexistence evidence: OnceLock never evicts, so populating the cutaway
+    // slot ADDS to the retained total — both High variants coexist once
+    // Heart section is visited. Measures the cutaway mesh + pixel slots.
+    let cut = cutaway_full();
+    let cut_mesh = mesh_bytes(&cut.0);
+    let px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cut.1.map(decode_jpeg));
+    let px_bytes = px.iter().map(pixel_bytes).sum::<usize>();
+    assert_eq!(retained_bytes(), heart_bytes + cut_mesh + px_bytes);
+    assert_eq!(px_bytes, 3 * 4096 * 4096 * 4); // 3 × 4096² RGBA = 192 MiB
 }
