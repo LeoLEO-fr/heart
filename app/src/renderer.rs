@@ -6,6 +6,7 @@ use eframe::{
     egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor},
 };
 use simulation::Cell;
+use tracing::{debug, info};
 use wgpu::{util::DeviceExt, *};
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -320,7 +321,7 @@ impl Gpu {
             (pipe, group)
         });
         let geo = |m| Geometry::new(d, m);
-        Self {
+        let gpu = Self {
             frame,
             model: None,
             vessels: [None, None],
@@ -349,7 +350,9 @@ impl Gpu {
             },
             compute,
             blood,
-        }
+        };
+        info!("gpu resources ready");
+        gpu
     }
 }
 const MICRO_COUNT: usize = 132;
@@ -412,6 +415,12 @@ impl CallbackTrait for Draw {
                 self.realism,
                 cutaway,
             ));
+            debug!(
+                realism = self.realism.name(),
+                cutaway,
+                retained_bytes = crate::exterior::retained_bytes(),
+                "anatomy model built"
+            );
         }
         if self.frame.view[0] != 2. && !cutaway {
             g.vessels[usize::from(self.detail)].get_or_insert_with(|| {
@@ -420,7 +429,10 @@ impl CallbackTrait for Draw {
                 } else {
                     Mesh::vessels(&g.atlas, self.detail)
                 };
-                Geometry::new(d, mesh)
+                let (vertices, indices) = (mesh.vertices.len(), mesh.indices.len());
+                let geometry = Geometry::new(d, mesh);
+                debug!(vertices, indices, "vessel geometry built");
+                geometry
             });
         }
         if self.frame.view[0] == 2. && self.show_cells {

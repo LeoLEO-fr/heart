@@ -99,6 +99,7 @@ pub struct Atlas {
     camera: Camera,
     sim: Sim,
     last: Instant,
+    steady: bool,
     mode: usize,
     selected: Id,
     directory: directory::Directory,
@@ -137,6 +138,11 @@ impl Atlas {
             "graphics adapter"
         );
         let blood = Arc::new(Blood::new(&anatomy));
+        debug!(
+            storage_bytes = blood.segments.storage_bytes(),
+            seeds = blood.seeds.len(),
+            "built blood storage"
+        );
         let compute = adapter
             .get_downlevel_capabilities()
             .flags
@@ -167,6 +173,7 @@ impl Atlas {
                 camera: Camera::new(Self::home(0)),
                 sim: Sim::default(),
                 last: Instant::now(),
+                steady: false,
                 mode: 0,
                 selected: an::AORTA,
                 directory: Default::default(),
@@ -450,6 +457,13 @@ impl eframe::App for Atlas {
         let dt = (now - self.last).as_secs_f32().min(0.1);
         self.last = now;
         self.render(ctx, dt);
+        if !self.steady {
+            self.steady = true;
+            info!(
+                retained_bytes = crate::exterior::retained_bytes(),
+                "ui steady"
+            );
+        }
         let settled = self.camera.settled();
         if !self.sim.paused || !settled {
             ctx.request_repaint();

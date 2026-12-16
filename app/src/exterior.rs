@@ -3,6 +3,7 @@ use anatomy::{Mesh, Vertex};
 use glam::Vec3;
 use image::RgbaImage;
 use std::sync::OnceLock;
+use tracing::debug;
 use wgpu::*;
 
 const CUTAWAY: &[u8] = include_bytes!("../assets/cutaway.glb");
@@ -237,6 +238,12 @@ pub fn load(
         (mesh_clone(overview_mesh()), px)
     };
     let textures: [TextureView; 3] = std::array::from_fn(|i| upload_texture(d, q, &pixels[i]));
+    debug!(
+        realism = level.name(),
+        section,
+        retained_bytes = retained_bytes(),
+        "exterior assets loaded"
+    );
     (mesh, textures)
 }
 
@@ -288,10 +295,42 @@ fn cutaway_assets() {
     }
 }
 
-
-/// Deterministic retained-cache bytes stub (RED phase).
+/// Deterministic retained-cache bytes (blood.rs storage_bytes pattern):
+/// populated OnceLock slots × their exact sizes. Complements RSS — answers
+/// WHICH caches are populated without wall-clock or allocator introspection.
 pub fn retained_bytes() -> usize {
-    0
+    let mut bytes = 0;
+    if let Some((mesh, _)) = HEART_FULL.get() {
+        bytes += mesh_bytes(mesh);
+    }
+    if let Some((mesh, _)) = CUTAWAY_FULL.get() {
+        bytes += mesh_bytes(mesh);
+    }
+    if let Some(mesh) = CUTAWAY_MEDIUM.get() {
+        bytes += mesh_bytes(mesh);
+    }
+    if let Some(mesh) = OVERVIEW_MESH.get() {
+        bytes += mesh_bytes(mesh);
+    }
+    for pixels in [
+        &HIGH_HEART_PIXELS,
+        &HIGH_CUTAWAY_PIXELS,
+        &CUT_MEDIUM_PIXELS,
+        &OVERVIEW_PIXELS,
+    ] {
+        if let Some(images) = pixels.get() {
+            bytes += images.iter().map(pixel_bytes).sum::<usize>();
+        }
+    }
+    bytes
+}
+
+fn mesh_bytes(m: &Mesh) -> usize {
+    m.vertices.len() * size_of::<Vertex>() + m.indices.len() * size_of::<u32>()
+}
+
+fn pixel_bytes(img: &RgbaImage) -> usize {
+    img.width() as usize * img.height() as usize * 4
 }
 
 #[test]
@@ -299,7 +338,7 @@ fn retained_bytes_tracks_populated_slots() {
     assert_eq!(retained_bytes(), 0);
     heart_full();
     let cached = HEART_FULL.get().unwrap();
-    let expected = cached.0.vertices.len() * size_of::<Vertex>()
-        + cached.0.indices.len() * size_of::<u32>();
+    let expected =
+        cached.0.vertices.len() * size_of::<Vertex>() + cached.0.indices.len() * size_of::<u32>();
     assert_eq!(retained_bytes(), expected);
 }

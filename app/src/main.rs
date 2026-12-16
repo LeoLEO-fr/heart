@@ -11,6 +11,10 @@ fn main() -> eframe::Result {
         verbose = config.verbose,
         "Pulse Atlas starting"
     );
+    #[cfg(unix)]
+    if mem_bench_enabled(std::env::var_os("PULSE_MEM_BENCH")) {
+        spawn_mem_sampler();
+    }
     let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: if cfg!(target_os = "ios") {
@@ -50,15 +54,49 @@ fn main() -> eframe::Result {
     )
 }
 
-// PULSE_MEM_BENCH gate (capture.rs idiom): sampler off by default.
+/// PULSE_MEM_BENCH gate (capture.rs idiom): the RSS sampler is off by
+/// default, so normal runs are unaffected.
 #[cfg(unix)]
-fn mem_bench_enabled(_value: Option<std::ffi::OsString>) -> bool {
-    false
+fn mem_bench_enabled(value: Option<std::ffi::OsString>) -> bool {
+    value.is_some()
+}
+
+/// VmRSS/VmHWM (kB) from /proc status text; None when either is missing —
+/// never panics. VmRSS is the per-stage figure (VmHWM is monotonic).
+#[cfg(unix)]
+fn parse_mem_status(status: &str) -> Option<(u64, u64)> {
+    let mut rss: Option<u64> = None;
+    let mut hwm: Option<u64> = None;
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            rss = kib(rest);
+        } else if let Some(rest) = line.strip_prefix("VmHWM:") {
+            hwm = kib(rest);
+        }
+    }
+    rss.zip(hwm)
 }
 
 #[cfg(unix)]
-fn parse_mem_status(_status: &str) -> Option<(u64, u64)> {
-    None
+fn kib(rest: &str) -> Option<u64> {
+    rest.split_whitespace().next().and_then(|v| v.parse().ok())
+}
+
+/// Background RSS sampler: every ~250 ms read /proc/self/status and log
+/// rss_kib/hwm_kib via tracing. Touches only /proc + tracing — never
+/// Gpu/wgpu objects (PATTERNS Pitfall 3).
+#[cfg(unix)]
+fn spawn_mem_sampler() {
+    std::thread::spawn(|| {
+        loop {
+            if let Ok(status) = std::fs::read_to_string("/proc/self/status")
+                && let Some((rss_kib, hwm_kib)) = parse_mem_status(&status)
+            {
+                tracing::debug!(rss_kib, hwm_kib, "mem sampler");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+    });
 }
 
 #[cfg(all(test, unix))]
