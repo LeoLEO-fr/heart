@@ -1,6 +1,7 @@
 pub mod blood;
 mod ecg;
 mod heart;
+pub mod parallel;
 pub use blood::Cell;
 pub use ecg::*;
 pub use heart::*;
