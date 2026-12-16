@@ -42,6 +42,9 @@ Deliver measurable performance/memory improvements on `main` with a written tech
 - **D-16:** Pre-existing unsafe whitelist — `app/src/ui/mobile.rs:19` (iOS safe-area via raw window handle) and `app/src/lib.rs:63` (`#[unsafe(no_mangle)]` export) are platform-boundary code owned by the parallel iOS/Android port sessions. Phase 2 introduces ZERO new unsafe and does NOT touch these two sites; the SAFETY-01 grep gate whitelists exactly these (documented in the audit). Do not rebase/force-push over parallel-session work.
 - **D-17:** Build environment — record the hidden global rustflags (`~/.cargo/config.toml`: `target-cpu=native`, `code-model=small`) in all baseline/environment metadata so before/after comparisons are honest; release profile is otherwise stock (opt-level=3, LTO off).
 
+
+### Invariant refinement (wave 2 deviation)
+- **D-18:** D-03's BINDING concern is the physiology contract (5.04 L/min, 120/80 mmHg) + MODEL.md byte-identical. Structural interface tests in simulation/tests/model.rs (shared_segments_preserve_every_route :102-132, every_vessel_has_a_guide :169-172) pin the INTERNAL route-slot representation, not physiology — they MAY be re-derived to pin new exact behavior when a justified optimization changes that representation (pinning, NOT weakening per D-05). This is recorded as a wave-2 justified deviation; the physiology assertions and MODEL.md remain byte-identical throughout.
 ### The agent's discretion
 - Which optimization groups to pursue and in what order, based on research + measured impact. Prioritize measurable engineering improvement over diff size or commit count.
 

@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 2 of 4 (Aggressive Safe Optimization)
-Plan: 1 of 5 complete (02-01 done; 02-02 in progress — premise deviation, Option 2 chosen)
+Plan: 1 of 5 complete (02-01 done; 02-02 in progress — 2nd deviation: run-table + model.rs structural re-derivation, Option 1 chosen)
 Status: Phase 2 plans verified (86b2e16) — ready to execute (5 sequential waves)
-Last activity: 2026-12-16 — Wave 2 (02-02) hit Rule-4 checkpoint: route-table premise FALSE (routes fragmented into 30,116 runs, not 1,263 contiguous spans; literal ~10 KB design = silent semantic regression the parity gate can't catch). Orchestrator decision: OPTION 2 — position-preserving run-table (~240 KB, 92% reduction), must-have updated to achievable figure, full gate set + tracer re-derivation. Repo clean at cb4ed59 (no source committed).
+Last activity: 2026-12-16 — Wave 2 2nd checkpoint: run-table requires re-deriving 2 model.rs STRUCTURAL interface tests (they pin the 757,685-slot representation being removed). Orchestrator decision: OPTION 1 — proceed; structural tests re-derived (pinning, not weakening); physiology contract (5.04/120/80) + MODEL.md byte-identical; D-03 refined as D-18. Repo clean at cb4ed59 (no source committed).
 
 Progress: [██░░░░░░░░] 25%
 
