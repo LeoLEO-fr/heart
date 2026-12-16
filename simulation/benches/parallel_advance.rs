@@ -15,7 +15,7 @@ mod common;
 
 /// Chunked std::thread parallel advance (inline measurement instrument). Calls the
 /// SAME Cell::advance per cell (single source of truth — parity-safe). Cells are
-/// independent; segments shared immutable. std-only, no unsafe, no rayon (D-04/D-15).
+/// independent; segments shared immutable. std-only scoped threads, no rayon (D-04/D-15).
 fn advance_parallel(cells: &mut [Cell], segments: &Segments, flow: [f32; 4]) {
     let threads = std::thread::available_parallelism()
         .map(|v| v.get())
