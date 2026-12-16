@@ -99,10 +99,18 @@ fn shared_segments_preserve_every_route() {
     let a = Atlas::build();
     let b = blood::Blood::new(&a);
     let segments = &b.segments;
-    let expanded_bytes = segments.routes.len() * size_of::<blood::Segment>();
+    // Route storage must stay far below the expanded (per-entry) geometry size.
+    // Re-derived for the run-table (D-18): the run table reproduces the same
+    // fragmented route-geometry sequence, so the per-route geometry contract is
+    // verified by walking each route's runs instead of a per-entry route array.
+    let total_entries: usize = segments.runs.iter().map(|r| r.len as usize).sum();
+    let expanded_bytes = total_entries * size_of::<blood::Segment>();
     assert!(segments.storage_bytes() < expanded_bytes / 4);
     let mut k = 0;
     for i in 0..a.systemic.len().max(a.pulmonary.len()) {
+        // Geometry indices this route references, in route order (via its runs).
+        let geo = segments.route_geometry(i);
+        let mut gi = 0;
         for route in [
             &a.systemic[i % a.systemic.len()],
             &a.pulmonary[(i * 137) % a.pulmonary.len()],
@@ -119,17 +127,19 @@ fn shared_segments_preserve_every_route() {
                     if delta.length() < 0.00001 {
                         continue;
                     }
-                    let s = &segments[k];
+                    let s = &segments.geometry[geo[gi]];
                     assert_eq!(s.data[3], id as f32);
                     assert_eq!(s.gate[0], gate);
                     assert_eq!(s.start, pair[0].extend(p.radius).to_array());
                     assert_eq!(s.delta[..3], delta.to_array());
+                    gi += 1;
                     k += 1;
                 }
             }
         }
+        assert_eq!(gi, geo.len());
     }
-    assert_eq!(k, segments.routes.len());
+    assert_eq!(k, total_entries);
 }
 
 #[test]
@@ -166,10 +176,20 @@ fn every_vessel_has_a_guide_on_a_closed_particle_route() {
     for (id, p) in a.parts.iter().enumerate().filter(|(_, p)| p.vessel()) {
         let c = blood.guide_at(id).unwrap();
         assert_eq!(c.data[2] as usize, id, "{}", p.name);
-        let [k, _, first, end] = c.state;
-        assert!(first <= k && k < end);
-        let start = &blood.segments[first as usize];
-        let last = &blood.segments[end as usize - 1];
+        // Re-derived for the run-table (D-18): state is [offset, progress, run,
+        // route_id]; the guide's route closure is checked via the route's first
+        // and last run-referenced geometry segments.
+        let [_, _, run_f, route_id_f] = c.state;
+        let run = run_f as usize;
+        let route_id = route_id_f as usize;
+        let rec = blood.segments.routes[route_id];
+        assert!(
+            rec.first_run as usize <= run && run < rec.first_run as usize + rec.run_count as usize
+        );
+        let first_run = &blood.segments.runs[rec.first_run as usize];
+        let start = &blood.segments.geometry[first_run.base as usize];
+        let last_rec = &blood.segments.runs[rec.first_run as usize + rec.run_count as usize - 1];
+        let last = &blood.segments.geometry[last_rec.base as usize + last_rec.len as usize - 1];
         for i in 0..3 {
             assert!((start.start[i] - last.start[i] - last.delta[i]).abs() < 0.0001);
         }

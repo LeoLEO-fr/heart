@@ -275,6 +275,7 @@ impl Gpu {
         );
         let compute = compute.then(|| {
             let seg = buffer(d, &blood.segments.geometry, BufferUsages::STORAGE);
+            let runs = buffer(d, &blood.segments.runs, BufferUsages::STORAGE);
             let routes = buffer(d, &blood.segments.routes, BufferUsages::STORAGE);
             let shader = d.create_shader_module(ShaderModuleDescriptor {
                 label: Some("Tracer advection"),
@@ -308,6 +309,10 @@ impl Gpu {
                     },
                     BindGroupEntry {
                         binding: 3,
+                        resource: runs.as_entire_binding(),
+                    },
+                    BindGroupEntry {
+                        binding: 4,
                         resource: routes.as_entire_binding(),
                     },
                 ],

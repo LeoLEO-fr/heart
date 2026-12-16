@@ -8,7 +8,7 @@
 //! Group 2 unit-tests `Cell::advance` edge cases on synthetic Segments, asserting
 //! the CURRENT implementation's behaviour (documents semantics; forces no change).
 
-use simulation::blood::{Cell, Segment, Segments};
+use simulation::blood::{Cell, Route, Run, Segment, Segments};
 
 // Read-only cross-crate includes of the duplicated-advance sources.
 const FLOW_WGSL: &str = include_str!("../../app/src/flow.wgsl");
@@ -45,25 +45,41 @@ fn seg(start: [f32; 4], delta: [f32; 4], gate: [f32; 4]) -> Segment {
     }
 }
 
-fn cell(k: f32, t: f32, first: f32, end: f32) -> Cell {
+/// Build a single-run, single-route Segments wrapping the given geometry.
+/// Re-derived for the run-table: one contiguous run [0, len) and one route
+/// owning it; cell state is run-local [offset, progress, run, route_id].
+fn single_route(geometry: Vec<Segment>) -> Segments {
+    let len = geometry.len() as u32;
+    Segments {
+        geometry,
+        runs: vec![Run { base: 0, len }],
+        routes: vec![Route {
+            first_run: 0,
+            run_count: 1,
+        }],
+    }
+}
+
+fn cell(o: f32, t: f32, run: f32, route_id: f32) -> Cell {
     Cell {
         pos: [0.; 4],
         data: [0.; 4],
-        state: [k, t, first, end],
+        state: [o, t, run, route_id],
     }
 }
 
 #[test]
 fn advance_gate_rate_zero_breaks() {
     // gate[0]==1 selects eject; eject==0 => rate<=0 => the loop breaks at once.
-    let segments = Segments {
-        geometry: vec![seg([0., 0., 0., 1.], [1., 0., 0., 1.], [1., 0., 0., 0.])],
-        routes: vec![0],
-    };
-    let mut c = cell(0., 0., 0., 1.);
+    let segments = single_route(vec![seg(
+        [0., 0., 0., 1.],
+        [1., 0., 0., 1.],
+        [1., 0., 0., 0.],
+    )]);
+    let mut c = cell(0., 0., 0., 0.);
     // flow = [dt, pulse, eject, fill]; eject=0 kills the gate-1 rate.
     c.advance(&segments, [1.0, 1.0, 0.0, 1.0]);
-    assert_eq!(c.state[0], 0.); // k unchanged — no advancement
+    assert_eq!(c.state[0], 0.); // offset unchanged — no advancement
     assert_eq!(c.state[1], 0.); // t unchanged
     // Position stays at the segment start (t==0), radius clamped to 0.19.
     assert!((c.pos[0] - 0.).abs() < 1e-6);
@@ -72,20 +88,18 @@ fn advance_gate_rate_zero_breaks() {
 
 #[test]
 fn advance_wraps_at_route_end_to_first() {
-    // Closed 2-segment route; a cell on the LAST segment with enough dt crosses it,
-    // k reaches end, wraps to first, then partially crosses the first segment.
-    let segments = Segments {
-        geometry: vec![
-            seg([0., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
-            seg([1., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
-        ],
-        routes: vec![0, 1],
-    };
-    let mut c = cell(1., 0., 0., 2.);
-    // dt=1.5, rate=1 (gate 0), each duration=1: cross seg1 fully (dt->0.5, k=2->wrap 0),
-    // then 0.5 into seg0 => t=0.5.
+    // Closed 2-segment route (one run); a cell on the LAST segment with enough dt
+    // crosses it, offset reaches the run len, wraps back to the route's first run,
+    // then partially crosses the first segment.
+    let segments = single_route(vec![
+        seg([0., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
+        seg([1., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
+    ]);
+    let mut c = cell(1., 0., 0., 0.);
+    // dt=1.5, rate=1 (gate 0), each duration=1: cross seg1 fully (dt->0.5,
+    // offset 2>=run len 2 -> wrap to run 0 offset 0), then 0.5 into seg0 => t=0.5.
     c.advance(&segments, [1.5, 1.0, 1.0, 1.0]);
-    assert_eq!(c.state[0], 0.); // wrapped k>=end -> first
+    assert_eq!(c.state[0], 0.); // wrapped offset>=run len -> first run, offset 0
     assert!((c.state[1] - 0.5).abs() < 1e-6); // partial progress into first segment
     // Position on seg0 at t=0.5: x = 0 + 1*0.5.
     assert!((c.pos[0] - 0.5).abs() < 1e-6);
@@ -94,16 +108,13 @@ fn advance_wraps_at_route_end_to_first() {
 #[test]
 fn advance_consumes_short_segments_without_cutting_bends() {
     // 5 short segments (travel time 0.1 each, rate=1 => duration 0.1). dt=0.35 must
-    // cross three full segments (k 0->1->2->3, t reset to 0 at every boundary — the
-    // loop follows the centreline, never cutting a bend) then sit 0.5 into the 4th.
+    // cross three full segments (offset 0->1->2->3, t reset to 0 at every boundary —
+    // the loop follows the centreline, never cutting a bend) then sit 0.5 into the 4th.
     let geometry: Vec<Segment> = (0..5)
         .map(|i| seg([i as f32, 0., 0., 1.], [1., 0., 0., 0.1], [0., 0., 0., 0.]))
         .collect();
-    let segments = Segments {
-        geometry,
-        routes: vec![0, 1, 2, 3, 4],
-    };
-    let mut c = cell(0., 0., 0., 5.);
+    let segments = single_route(geometry);
+    let mut c = cell(0., 0., 0., 0.);
     c.advance(&segments, [0.35, 1.0, 1.0, 1.0]);
     assert_eq!(c.state[0], 3.); // crossed 3 full short segments, now in the 4th
     assert!((c.state[1] - 0.5).abs() < 1e-6); // 0.05 remaining / 0.1 duration
@@ -113,18 +124,17 @@ fn advance_consumes_short_segments_without_cutting_bends() {
 
 #[test]
 fn advance_closed_route_returns_to_first_cell_state() {
-    // Closed 2-segment route; a cell at the FIRST segment with dt that crosses the
-    // whole route wraps back to first with t==0 — identical to its initial state.
-    let segments = Segments {
-        geometry: vec![
-            seg([0., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
-            seg([1., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
-        ],
-        routes: vec![0, 1],
-    };
-    let mut c = cell(0., 0., 0., 2.);
-    // dt=2.0 crosses seg0 (dt->1, k=1) then seg1 (dt->0, k=2 -> wrap first=0).
+    // Closed 2-segment route (one run); a cell at the FIRST segment with dt that
+    // crosses the whole route wraps back to the first run with t==0 — identical to
+    // its initial run-local state.
+    let segments = single_route(vec![
+        seg([0., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
+        seg([1., 0., 0., 1.], [1., 0., 0., 1.], [0., 0., 0., 0.]),
+    ]);
+    let mut c = cell(0., 0., 0., 0.);
+    // dt=2.0 crosses seg0 (dt->1, offset 1) then seg1 (dt->0, offset 2>=run len 2
+    // -> wrap to run 0 offset 0).
     c.advance(&segments, [2.0, 1.0, 1.0, 1.0]);
-    assert_eq!(c.state, [0., 0., 0., 2.]); // returned exactly to the first-cell state
+    assert_eq!(c.state, [0., 0., 0., 0.]); // returned exactly to the first-cell state
     assert!((c.pos[0] - 0.).abs() < 1e-6);
 }
