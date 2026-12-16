@@ -83,6 +83,15 @@ fn maps(doc: &gltf::Document, bin: &'static [u8]) -> [&'static [u8]; 3] {
         &bin[view.offset()..view.offset() + view.length()]
     })
 }
+
+/// Public decode entry point for the asset_decode bench (D-13 instrument).
+/// Times the full-detail HEART parse+decode+maps path. Task 1 lands this as the
+/// UNcached path so the before-number is honest; Task 2 memoizes behind it.
+pub fn decode_path() -> (Mesh, [&'static [u8]; 3]) {
+    let (doc, bin) = parse(HEART);
+    (decode(&doc, bin, false), maps(&doc, bin))
+}
+
 pub fn load(
     d: &Device,
     q: &Queue,

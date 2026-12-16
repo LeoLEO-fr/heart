@@ -33,6 +33,15 @@ tracing-android = "0.2"
 [dev-dependencies]
 pollster="0.4"
 png="0.17"
+# Measurement instrument for the D-13 memoization group (D-02/D-05/D-15):
+# criterion 0.8.2 is already in Cargo.lock (anatomy/simulation dev-deps), so this
+# adds NO new lock packages; cargo_bench_support-only feature keeps the dep chain
+# minimal (Phase 1 D-10 precedent). Benches are not run in CI.
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "asset_decode"
+harness = false
 
 [target.'cfg(target_os = "ios")'.dependencies]
 raw-window-handle = "0.6"

@@ -2118,6 +2118,7 @@ version = "0.1.9"
 dependencies = [
  "anatomy",
  "bytemuck",
+ "criterion",
  "eframe",
  "glam",
  "gltf",
