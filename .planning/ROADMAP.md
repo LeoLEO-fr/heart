@@ -10,7 +10,7 @@ Establish a measured baseline, aggressively optimize the stable project on main 
 - [x] **Phase 2: Aggressive Safe Optimization** - memory, hot paths, dependencies, release profile on main (VERIFIED passed, 9073048)
 - [x] **Phase 3: Final Verification & Report** - full gates, benchmark comparison, VERIFICATION.md (passed, 3126244)
 - [ ] **Phase 4: Creative Experimentation** - experiment/creative-evolution branch, EXPERIMENTS.md backlog, prototypes
-- [ ] **Phase 5: Runtime Memory Optimization (v1.1)** - runtime RSS baseline re-measurement on main + measured reduction toward <= 400 MB max, safe-Rust only
+- [x] **Phase 5: Runtime Memory Optimization (v1.1)** - VERIFIED passed (40e9887): baseline re-measured on main (peak 1.24 GB / steady 871-933 MiB); RAM-02 honest ceiling documented (<=400 MB peak unreachable; T1 rejected, T2/T3 no-change); RAM-01/03 delivered; 5/5 criteria
 
 ## Phase Details
 

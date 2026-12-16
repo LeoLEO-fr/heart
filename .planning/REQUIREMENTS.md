@@ -58,9 +58,9 @@
 | SAFETY-01 | all | Partial (Phase 2 clean - whitelist only; Phases 3-4 ongoing) |
 | VER-01 | all | Partial (Phase 2 end green: 33 passed/1 ignored; Phases 3-4 ongoing) |
 | EXP-01 | Phase 4 | Complete (backlog maintained; statuses updated) |
-| RAM-01 | Phase 5 (v1.1) | Pending |
-| RAM-02 | Phase 5 (v1.1) | Pending |
-| RAM-03 | Phase 5 (v1.1) | Pending |
+| RAM-01 | Phase 5 (v1.1) | Complete (baseline re-measured on main, 05-METRICS-runtime-baseline.md) |
+| RAM-02 | Phase 5 (v1.1) | Satisfied via honest-ceiling clause (target <=400 MB NOT met; ceiling ~1.2 GB peak documented with measured evidence; D-07) |
+| RAM-03 | Phase 5 (v1.1) | Complete (safety whitelist-only, physiology intact, gates green, capture parity preserved) |
 | EXP-02 | Phase 4 | Pending |
 
 **Coverage:** v1 requirements: 10 total; mapped: 10; unmapped: 0
