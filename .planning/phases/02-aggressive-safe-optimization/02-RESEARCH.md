@@ -364,23 +364,23 @@ struct RouteTable { pairs: Vec<(u32 /*base*/, u32 /*len*/)> } // 1,263 × 8 B �
 | A5 | std::thread parallel advance yields net gain on 12 cores for 13,345 cells | Parallelism | MEDIUM — measure first; may be net-negative |
 | A6 | Global rustflags (target-cpu=native, code-model=small) persisted through Phase 1 baseline | Measurement / Release Profile | LOW — verified present now; baseline ran on this machine; record and keep stable |
 
-No claim in this research is presented as user-confirmed where it isn't: A4/A5 and the human-judgment items below need sign-off before execution.
+No claim in this research is presented as user-confirmed where it isn't. The former sign-off items are now covered by the locked orchestrator decisions in 02-CONTEXT.md: A4 (route-table parity) is gated by D-11 (PROCEED, gated — capture parity 0.001 + model tests; revert on failure); A5 (parallel gain) is resolved by D-12 (measure-first microbench; adopt only on measured improvement); Q3 memoization is locked by D-13; Q4 strip is locked by D-14. Sign-off is COMPLETE — execution is NOT blocked.
 
 ## Open Questions
 
-1. **Is the route-table restructuring worth it given GPU latency is unmeasurable?**
+1. **Is the route-table restructuring worth it given GPU latency is unmeasurable?** — RESOLVED: D-11 (PROCEED, gated: memory-only justification accepted; capture parity 0.001 + model tests gate the change; git revert + documented negative result on any gate failure)
    - What we know: 3,030,740 B → ~10 KB measurable memory reduction; parity gate exists; tracer core encoding changes.
    - What's unclear: whether the planner/user accepts a memory-only justification for a core-physics-adjacent change.
    - Recommendation: human judgment checkpoint before execution; keep the reserve-only fallback as the low-risk alternative.
-2. **Should the CPU-fallback path get std::thread parallel advance?**
+2. **Should the CPU-fallback path get std::thread parallel advance?** — RESOLVED: D-12 (measure-first microbench; adopt only on measured improvement; otherwise documented negative result; CPU-fallback path only)
    - What we know: cells independent; ~156 µs/frame single-thread; sync overhead uncertain.
    - What's unclear: net gain on 12 cores; complexity vs D-09 "avoid unnecessary synchronization."
    - Recommendation: measure a prototype; keep only if cpu_particles bench improves materially.
-3. **Pre-build vs memoize vs background-thread for model rebuilds?**
+3. **Pre-build vs memoize vs background-thread for model rebuilds?** — RESOLVED: D-13 (memoization ONLY; no pre-build, no background thread)
    - What we know: memoize is a pure win; pre-build hurts cold start; background thread adds sync.
    - What's unclear: Android cold-start tolerance (owned by another workflow).
    - Recommendation: memoize by default; ask human before pre-building/background threads.
-4. **`strip = true` in release profile?**
+4. **`strip = true` in release profile?** — RESOLVED: D-14 (strip=true ENABLED; dual stripped/unstripped size reporting vs the not-stripped baseline)
    - What we know: real size reduction; baseline recorded "not stripped."
    - What's unclear: whether mission wants stripped binaries comparable to baseline.
    - Recommendation: human judgment; if adopted, record strip-state change explicitly.
