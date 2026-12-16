@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 2 of 4 (Aggressive Safe Optimization)
-Plan: 1 of 5 complete (02-01 done; 02-02 in progress — 2nd deviation: run-table + model.rs structural re-derivation, Option 1 chosen)
+Plan: 2 of 5 complete (02-01, 02-02 done; waves 3-5 pending)
 Status: Phase 2 plans verified (86b2e16) — ready to execute (5 sequential waves)
-Last activity: 2026-12-16 — Wave 2 2nd checkpoint: run-table requires re-deriving 2 model.rs STRUCTURAL interface tests (they pin the 757,685-slot representation being removed). Orchestrator decision: OPTION 1 — proceed; structural tests re-derived (pinning, not weakening); physiology contract (5.04/120/80) + MODEL.md byte-identical; D-03 refined as D-18. Repo clean at cb4ed59 (no source committed).
+Last activity: 2026-12-16 — Wave 2 (02-02) COMPLETE, run-table ADOPTED: route storage −91.7% (3,030,740→251,032 B), blood_init −49.8% (6.0028→3.0155 ms), storage_bytes −38.6%, exact positions preserved, all gates green (commits 0f35158..3283cda). Wave 3 (02-03 memoization) dispatched.
 
 Progress: [██░░░░░░░░] 25%
 
