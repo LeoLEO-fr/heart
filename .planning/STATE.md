@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 2 of 4 (Aggressive Safe Optimization)
-Plan: 3 of 5 complete (02-01, 02-02, 02-03 done; waves 4-5 pending)
+Plan: 4 of 5 complete (02-01..02-04 done; wave 5 pending)
 Status: Phase 2 plans verified (86b2e16) — ready to execute (5 sequential waves)
-Last activity: 2026-12-16 — Wave 3 (02-03) COMPLETE: OnceLock memoization of GLB parse/decode/maps + JPEG pixels; asset_decode rebuild-decode 17.993→2.0428 ms (−88.6%, ≈8.8×), honest RSS cost +35,644 kB (cache holds decoded data); exterior tests byte-identical, all gates green (commits 8238aaf..4e1bc96). NOTE: gsd-executor stalled twice on wave 3 — orchestrator took over execution manually (documented deviation). Wave 4 (02-04 parallel advance) dispatched.
+Last activity: 2026-12-16 — Wave 4 (02-04) COMPLETE: D-12 parallel CPU-fallback advance REJECTED by measurement (parallel 154.07 ms vs single-thread 92.747 ms, −66% — per-frame thread-spawn overhead dominates). blood.rs/renderer.rs untouched; bench kept as instrument; negative result documented (commits 7a77a5c..550cc23). Wave 5 (02-05 dep audit + release profile) dispatched.
 
 Progress: [██░░░░░░░░] 25%
 
@@ -73,7 +73,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Phase 2 wave 3 done. Resume: wave 4 (02-04 measure-first parallel advance) → wave 5 (02-05 dep audit + release profile) → gsd-verifier → Phase 3. Backups live in /tmp/opencode/heart-plan-backups/.
+Stopped at: Phase 2 wave 4 done. Resume: wave 5 (02-05 dep audit + release-profile levers + phase-gate record) → gsd-verifier → Phase 3. Backups live in /tmp/opencode/heart-plan-backups/.
 Resume file: None
 
 **Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.
