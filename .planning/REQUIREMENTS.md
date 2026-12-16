@@ -25,6 +25,12 @@
 - [ ] **SAFETY-01**: No unsafe blocks, unsafe fn, FFI, or inline assembly anywhere in changed code
 - [ ] **VER-01**: `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` all green after each change group
 
+### Runtime Memory (v1.1)
+
+- [ ] **RAM-01**: App runtime RSS baseline measured on the running release binary (startup + steady-state VmHWM/VmRSS sampling of the live process), with a per-stage breakdown identifying the top memory consumers
+- [ ] **RAM-02**: Steady-state and peak runtime RSS reduced to <= 400 MB max where measurement justifies; measured before/after per change; honest ceiling documented if the target is unreachable
+- [ ] **RAM-03**: Zero new unsafe/FFI/asm; physiology contract (MODEL.md + assertions) byte-identical; fmt/clippy/test green; capture parity preserved (no visual regression)
+
 ### Experimentation
 
 - [ ] **EXP-01**: `EXPERIMENTS.md` backlog exists and is updated throughout Phase 2 (Idea/Motivation/Complexity/Status/Result)
@@ -51,7 +57,10 @@
 | BUILD-01 | Phase 2 | Complete (strip=true kept; LTO/CGU rejected by measurement) |
 | SAFETY-01 | all | Partial (Phase 2 clean - whitelist only; Phases 3-4 ongoing) |
 | VER-01 | all | Partial (Phase 2 end green: 33 passed/1 ignored; Phases 3-4 ongoing) |
-| EXP-01 | Phase 4 | Pending |
+| EXP-01 | Phase 4 | Complete (backlog maintained; statuses updated) |
+| RAM-01 | Phase 5 (v1.1) | Pending |
+| RAM-02 | Phase 5 (v1.1) | Pending |
+| RAM-03 | Phase 5 (v1.1) | Pending |
 | EXP-02 | Phase 4 | Pending |
 
 **Coverage:** v1 requirements: 10 total; mapped: 10; unmapped: 0
