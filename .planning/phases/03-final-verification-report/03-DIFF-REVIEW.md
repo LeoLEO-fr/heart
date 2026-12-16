@@ -16,7 +16,7 @@ NaN
 NaN
 ```
 
-File count cross-check: fresh `git diff --name-status ff1059c..HEAD | wc -l` = 45 = the enumeration below.
+File count cross-check (pinned to the recorded execution HEAD): `git diff --name-status ff1059c..17e5b42 | wc -l` = 45 = the enumeration below. The range grows with each Phase-3 doc commit; the pinned HEAD 17e5b42 is the record (45 files at that HEAD).
 
 ## Per-file accounting (every file in exactly one category; zero unaccounted)
 
