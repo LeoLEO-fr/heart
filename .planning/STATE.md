@@ -2,7 +2,7 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Runtime Memory Optimization
-status: planning
+status: complete
 last_updated: "2026-12-16T05:13:53.501Z"
 last_activity: 2026-12-16
 progress:
@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-16)
 
 **Core value:** Simulation stays physically correct and safe; every optimization is measured.
-**Current focus:** Phase 2 — Aggressive Safe Optimization
+**Current focus:** Milestone v1.1 COMPLETE — runtime memory optimization shipped (honest ceiling documented)
 
 ## Current Position
 
-Phase: 5 — Runtime Memory Optimization (v1.1) — COMPLETE (VERIFIED passed 40e9887) (baseline measured on main: startup VmHWM ~1.24 GB, steady 871-933 MiB; T1 worth -192/-384 MiB; honest ceiling: <=400 MB peak unreachable on current main)
+Phase: 5 — Runtime Memory Optimization (v1.1) — COMPLETE (VERIFIED passed 40e9887)
 Plan: —
-Status: Phase 5 VERIFIED PASSED (05-VERIFICATION.md, 40e9887) — milestone v1.1 complete; ROADMAP Phase 5 marked [x]
-Last activity: 2026-12-16 — Wave 4 phase-gate record (c7a8f14): fresh gates green at ac94121, 35 passed/0 failed/1 ignored; RAM-01 DELIVERED (baseline on main), RAM-02 TARGET NOT MET — honest ceiling documented (peak 1.24 GB measured; arena/baseline floor dominates; T1 rejected, T2/T3 no-change), RAM-03 DELIVERED (safety/physiology/capture parity intact)
+Status: Milestone v1.1 COMPLETE — RAM-01 delivered, RAM-02 satisfied via honest-ceiling clause (<=400 MB peak unreachable, 1.24 GB measured), RAM-03 delivered; ROADMAP Phase 5 marked [x]
+Last activity: 2026-12-16 — milestone v1.1 closed: baseline on main (peak 1.24 GB / steady 871-933 MiB High), all 3 optimization waves measured negative/no-change (T1 rejected+reverted, T2 keep-as-is, T3 already optimal); dominant consumer = arena/baseline retention; honest ceiling documented (D-07)
 
 ## Performance Metrics
 
@@ -96,7 +96,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Phase 3 PASSED (HEAD 3126244; main 73 ahead / 0 behind origin; no remote push). Resume: Phase 4 — create experiment/creative-evolution from main, implement >=2 experiments with tests (backlog EXPERIMENTS.md E-01..E-07), update statuses, NEVER merge to main; then final mission report with measured comparison table. Backups live in /tmp/opencode/heart-plan-backups/.
+Stopped at: Milestone v1.1 COMPLETE (main @ 44eb182; VERIFIED passed 40e9887). No remote pushes; main ~102 ahead / 0 behind origin. Experiment branch untouched at cb15ce4. Remaining measured options NOT adopted: arena-discipline experiments (MALLOC_ARENA_MAX), KTX2/f16 as D-15-gated last resorts.
 Resume file: None
 
 **Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.
