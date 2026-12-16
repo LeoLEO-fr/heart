@@ -49,3 +49,34 @@ fn main() -> eframe::Result {
         }),
     )
 }
+
+// PULSE_MEM_BENCH gate (capture.rs idiom): sampler off by default.
+#[cfg(unix)]
+fn mem_bench_enabled(_value: Option<std::ffi::OsString>) -> bool {
+    false
+}
+
+#[cfg(unix)]
+fn parse_mem_status(_status: &str) -> Option<(u64, u64)> {
+    None
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mem_status_parser_reads_rss_and_hwm() {
+        let fixture = "Name:\tpulse-atlas\nVmPeak:\t 2097152 kB\nVmHWM:\t 1234567 kB\nVmRSS:\t  987654 kB\nThreads:\t8\n";
+        assert_eq!(parse_mem_status(fixture), Some((987654, 1234567)));
+        assert_eq!(parse_mem_status("VmRSS:\t 42 kB\n"), None);
+        assert_eq!(parse_mem_status(""), None);
+        assert_eq!(parse_mem_status("VmHWM:\t 7 kB\nVmRSS:\t bogus kB\n"), None);
+    }
+
+    #[test]
+    fn mem_bench_gate_is_off_by_default() {
+        assert!(!mem_bench_enabled(None));
+        assert!(mem_bench_enabled(Some(std::ffi::OsString::from("1"))));
+    }
+}

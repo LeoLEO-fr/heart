@@ -287,3 +287,19 @@ fn cutaway_assets() {
         }
     }
 }
+
+
+/// Deterministic retained-cache bytes stub (RED phase).
+pub fn retained_bytes() -> usize {
+    0
+}
+
+#[test]
+fn retained_bytes_tracks_populated_slots() {
+    assert_eq!(retained_bytes(), 0);
+    heart_full();
+    let cached = HEART_FULL.get().unwrap();
+    let expected = cached.0.vertices.len() * size_of::<Vertex>()
+        + cached.0.indices.len() * size_of::<u32>();
+    assert_eq!(retained_bytes(), expected);
+}
