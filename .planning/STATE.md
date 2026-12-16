@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 2 of 4 (Aggressive Safe Optimization)
-Plan: 0 of 5 in current phase (02-01…02-05, waves 1-5 sequential)
+Plan: 1 of 5 complete (02-01 wave 1 done; waves 2-5 pending)
 Status: Phase 2 plans verified (86b2e16) — ready to execute (5 sequential waves)
-Last activity: 2026-12-16 — Phase 2 planning complete: 5 plans verified (revision loop closed iter 2, 86b2e16). Waves strictly sequential for measurement isolation (D-02/D-08). Wave 1 = 02-01 (reserve-driven allocation + drift tests).
+Last activity: 2026-12-16 — Wave 1 (02-01) complete: blood_init 5.4001 ms (−6%), atlas_build 2.3661 ms (−12.7%), vertex capacity −29 MB, tracer drift tests added (33 passed). Env caveat: CUDA engine contamination documented (adjacent in-session pairs). Wave 2 (02-02 route-table) dispatched.
 
 Progress: [██░░░░░░░░] 25%
 
