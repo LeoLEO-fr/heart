@@ -342,7 +342,8 @@ impl Atlas {
             }
             let mut x = 23.;
             if self.mode == 0 {
-                for ((s, d), w) in VIEW_PRESETS.into_iter().zip([80., 72., 66.]) {
+                for (i, (s, d)) in VIEW_PRESETS.into_iter().enumerate() {
+                    let w = [80., 72., 66.][i];
                     if button(
                         ui,
                         box_at(r.left_bottom() + vec2(x, -50.), w, 30.),
@@ -350,6 +351,11 @@ impl Atlas {
                         preset_active(self.camera.goal.distance, d),
                     ) {
                         self.following = false;
+                        if (d - 29.).abs() < 0.1 {
+                            // Open the source 800,000-face heart model.
+                            self.realism = Realism::High;
+                            self.selected = an::LV;
+                        }
                         self.camera.goal = preset_goal(d);
                     }
                     x += w + 5.;
