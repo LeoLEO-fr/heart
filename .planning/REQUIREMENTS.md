@@ -8,17 +8,17 @@
 ### Performance
 
 - [x] **PERF-01**: Criterion benchmark baseline recorded for simulation and anatomy hot paths (latency, throughput), with environment metadata (compiler, target, profile, hardware)
-- [ ] **PERF-02**: Hot-path optimizations land with measured before/after improvement and no test regressions
+- [x] **PERF-02**: Hot-path optimizations land with measured before/after improvement and no test regressions
 
 ### Memory
 
-- [ ] **MEM-01**: Heap allocation/copy reduction in hot paths, measured (allocation counts/bytes where tooling available)
-- [ ] **MEM-02**: Peak resident memory measured for benchmark workloads and reduced where justified
+- [x] **MEM-01**: Heap allocation/copy reduction in hot paths, measured (allocation counts/bytes where tooling available)
+- [x] **MEM-02**: Peak resident memory measured for benchmark workloads and reduced where justified
 
 ### Dependencies & Build
 
-- [ ] **DEP-01**: Dependency audit completed; removals/additions justified in writing
-- [ ] **BUILD-01**: Release profile tuning (LTO, codegen-units) evaluated with binary-size and build-time measurements; only justified settings kept
+- [x] **DEP-01**: Dependency audit completed; removals/additions justified in writing
+- [x] **BUILD-01**: Release profile tuning (LTO, codegen-units) evaluated with binary-size and build-time measurements; only justified settings kept
 
 ### Safety & Verification
 
@@ -44,13 +44,13 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | PERF-01 | Phase 1 | Complete |
-| PERF-02 | Phase 2 | Pending |
-| MEM-01 | Phase 2 | Pending |
-| MEM-02 | Phase 1, 2 | Partial (measured at baseline; reduction pending Phase 2) |
-| DEP-01 | Phase 2 | Pending |
-| BUILD-01 | Phase 2 | Pending |
-| SAFETY-01 | all | Pending |
-| VER-01 | all | Partial (baseline green recorded; ongoing per change group) |
+| PERF-02 | Phase 2 | Complete |
+| MEM-01 | Phase 2 | Complete |
+| MEM-02 | Phase 1, 2 | Complete (reduced: blood_init -6,652 kB, cpu_particles -5,640 kB, atlas_build -1,784 kB; asset_decode +35,644 kB honest memoization cost) |
+| DEP-01 | Phase 2 | Complete (zero unused deps; rayon rejected in writing) |
+| BUILD-01 | Phase 2 | Complete (strip=true kept; LTO/CGU rejected by measurement) |
+| SAFETY-01 | all | Partial (Phase 2 clean - whitelist only; Phases 3-4 ongoing) |
+| VER-01 | all | Partial (Phase 2 end green: 33 passed/1 ignored; Phases 3-4 ongoing) |
 | EXP-01 | Phase 4 | Pending |
 | EXP-02 | Phase 4 | Pending |
 

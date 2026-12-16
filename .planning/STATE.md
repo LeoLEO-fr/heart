@@ -10,24 +10,32 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 2 of 4 (Aggressive Safe Optimization)
-Plan: 4 of 5 complete (02-01..02-04 done; wave 5 pending)
-Status: Phase 2 plans verified (86b2e16) — ready to execute (5 sequential waves)
-Last activity: 2026-12-16 — Wave 4 (02-04) COMPLETE: D-12 parallel CPU-fallback advance REJECTED by measurement (parallel 154.07 ms vs single-thread 92.747 ms, −66% — per-frame thread-spawn overhead dominates). blood.rs/renderer.rs untouched; bench kept as instrument; negative result documented (commits 7a77a5c..550cc23). Wave 5 (02-05 dep audit + release profile) dispatched.
+Plan: 5 of 5 complete (02-01..02-05 done) - pending gsd-verifier goal-backward verification
+Status: Phase 2 EXECUTION COMPLETE — all gates green at HEAD 0f0931b; awaiting verifier
+Last activity: 2026-12-16 — Wave 5 (02-05) COMPLETE: dep audit (zero unused deps, rayon rejected, whitelist documented); release profile strip=true ONLY (LTO thin/fat + CGU=1 rejected by measurement); phase-gate record with six-target measured comparison (blood_init −47.8%, atlas_build −12.7%, asset_decode −88.7%, cpu_particles −1.8%, mesh_vessels −2.3%; MODEL.md byte-identical; safety grep whitelist-only; 33 passed/1 ignored). PHASE 2 EXECUTION DONE (commits 0070ae2..0f0931b).
 
-Progress: [██░░░░░░░░] 25%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: ~8.5 min
-- Total execution time: ~0.3 hours
+- Total plans completed: 7 (Phase 1: 2, Phase 2: 5)
+- Phase 2 waves 3-5 executed manually by orchestrator after gsd-executor stalls (documented deviations)
+- Total execution time: ~1.5 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 2 | ~17 min | ~8.5 min |
+| 2 | 5 | ~55 min | ~11 min |
+
+### Phase 2 final measured summary (HEAD 0f0931b - see 02-METRICS-phase-gate.md)
+
+- blood_init 2.9995 ms (-47.8% vs baseline) · cpu_particles 91.926 ms (-1.8%) · atlas_build 2.3642 ms (-12.7%) · mesh_vessels 27.237 ms (-2.3%) · asset_decode 2.0195 ms (-88.7% vs wave-3 before) · parallel_advance REJECTED (D-12 negative result)
+- Peak RSS: blood_init 13,196 kB (-6,652) · cpu_particles 18,848 kB (-5,640) · atlas_build 73,124 kB (-1,784) · asset_decode 99,544 kB (+35,644 memoization cost)
+- Release profile: strip=true only (binary 74,670,456 B stripped; unstripped 79,892,936 B dual-reported)
+- Gates: fmt 0, clippy 0, test 33 passed / 1 ignored; MODEL.md byte-identical; safety grep whitelist-only
 
 **Recent Trend:**
 - Last 5 plans: none yet
@@ -73,7 +81,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Phase 2 wave 4 done. Resume: wave 5 (02-05 dep audit + release-profile levers + phase-gate record) → gsd-verifier → Phase 3. Backups live in /tmp/opencode/heart-plan-backups/.
+Stopped at: Phase 2 execution complete (HEAD 0f0931b). Resume: gsd-verifier goal-backward → mark Phase 2 [x] → Phase 3 (diff review + report table from 02-METRICS-phase-gate.md + VERIFICATION.md) → Phase 4 (experiment/creative-evolution branch + EXPERIMENTS.md + at least 2 experiments). Backups live in /tmp/opencode/heart-plan-backups/.
 Resume file: None
 
 **Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.

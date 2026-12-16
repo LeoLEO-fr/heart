@@ -7,7 +7,7 @@ Establish a measured baseline, aggressively optimize the stable project on main 
 **Phase Numbering:** integer phases are planned milestone work.
 
 - [x] **Phase 1: Measurement Baseline** - Criterion harness + recorded baseline metrics before any optimization
-- [ ] **Phase 2: Aggressive Safe Optimization** - memory, hot paths, dependencies, release profile on main
+- [ ] **Phase 2: Aggressive Safe Optimization** - memory, hot paths, dependencies, release profile on main (all 5 plans executed; pending gsd-verifier)
 - [ ] **Phase 3: Final Verification & Report** - full gates, benchmark comparison, VERIFICATION.md
 - [ ] **Phase 4: Creative Experimentation** - experiment/creative-evolution branch, EXPERIMENTS.md backlog, prototypes
 
@@ -41,11 +41,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Reserve-driven allocation reduction in blood_init/atlas_build/mesh_vessels paths + CPU/GPU constant-sync & Cell::advance edge-case tests + phase validation map
-- [ ] 02-02-PLAN.md — Routes→route-table restructuring (3,030,740 B → ~10 KB), atomic CPU/GPU contract edit, gated by capture parity + model tests, revert on failure (D-11)
-- [ ] 02-03-PLAN.md — Memoized GLB parse/mesh decode/texture decode (OnceLock, D-13) + app asset_decode bench before/after
-- [ ] 02-04-PLAN.md — std::thread parallel CPU-fallback advance, measure-first (D-12): adopt only on measured improvement, else documented negative result
-- [ ] 02-05-PLAN.md — Dependency audit doc (DEP-01) + release-profile lever evaluation with strip=true dual reporting (BUILD-01) + phase-end gate/bench comparison record
+- [x] 02-01-PLAN.md — Reserve-driven allocation reduction in blood_init/atlas_build/mesh_vessels paths + CPU/GPU constant-sync & Cell::advance edge-case tests + phase validation map
+- [x] 02-02-PLAN.md — Routes→route-table restructuring (3,030,740 B → ~10 KB), atomic CPU/GPU contract edit, gated by capture parity + model tests, revert on failure (D-11)
+- [x] 02-03-PLAN.md — Memoized GLB parse/mesh decode/texture decode (OnceLock, D-13) + app asset_decode bench before/after
+- [x] 02-04-PLAN.md — std::thread parallel CPU-fallback advance, measure-first (D-12): adopt only on measured improvement, else documented negative result
+- [x] 02-05-PLAN.md — Dependency audit doc (DEP-01) + release-profile lever evaluation with strip=true dual reporting (BUILD-01) + phase-end gate/bench comparison record
 
 ### Phase 3: Final Verification & Report
 **Goal**: main is stable, verified, and the mission report can be produced from measured data.
