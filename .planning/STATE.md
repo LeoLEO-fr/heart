@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 2 of 4 (Aggressive Safe Optimization)
-Plan: 2 of 2 complete (01-01 wave 1, 01-02 wave 2)
-Status: Phase 1 COMPLETE (verified, bbb1cad) — Phase 2 ready to plan
-Last activity: 2026-12-16 — Phase 1 VERIFIED passed (10/10 must-haves, bbb1cad). Baseline: blood_init 5.7454 ms, cpu_particles 93.591 ms, atlas_build 2.7096 ms, mesh_vessels 27.891 ms; build 60.55 s; binary 76.15 MiB. Phase 2 planning begins.
+Plan: 0 of 5 in current phase (02-01…02-05, waves 1-5 sequential)
+Status: Phase 2 plans verified (86b2e16) — ready to execute (5 sequential waves)
+Last activity: 2026-12-16 — Phase 2 planning complete: 5 plans verified (revision loop closed iter 2, 86b2e16). Waves strictly sequential for measurement isolation (D-02/D-08). Wave 1 = 02-01 (reserve-driven allocation + drift tests).
 
 Progress: [██░░░░░░░░] 25%
 
@@ -73,7 +73,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Phase 1 closed. Resume: plan-phase 2 (research -> patterns -> planner -> checker) -> execute -> verify. Backups live in /tmp/opencode/heart-plan-backups/.
+Stopped at: Phase 2 ready to execute. Resume: execute-phase 2 wave-by-wave (02-01→02-05 sequential executors) → gsd-verifier → Phase 3. Backups live in /tmp/opencode/heart-plan-backups/.
 Resume file: None
 
 **Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.
