@@ -1,6 +1,8 @@
 //! Grab3D's CC0 exterior. The asset is embedded so the desktop app stays offline.
 use anatomy::{Mesh, Vertex};
 use glam::Vec3;
+use image::RgbaImage;
+use std::sync::OnceLock;
 use wgpu::*;
 
 const CUTAWAY: &[u8] = include_bytes!("../assets/cutaway.glb");
@@ -84,12 +86,96 @@ fn maps(doc: &gltf::Document, bin: &'static [u8]) -> [&'static [u8]; 3] {
     })
 }
 
+// ---- Memoized decode results (D-13: memoization ONLY — no pre-build, no
+// background thread). Inputs are &'static [u8] consts, so caches hold the SAME
+// deterministic results as the uncached parse with no lifetime games. Mesh is
+// not Clone; cache hits reconstruct the two Vecs (Copy-element memcpy). GPU
+// upload (q.write_texture) stays per-call — caching covers PARSE/DECODE work.
+static HEART_FULL: OnceLock<(Mesh, [&'static [u8]; 3])> = OnceLock::new();
+static CUTAWAY_FULL: OnceLock<(Mesh, [&'static [u8]; 3])> = OnceLock::new();
+static CUTAWAY_MEDIUM: OnceLock<Mesh> = OnceLock::new();
+static OVERVIEW_MESH: OnceLock<Mesh> = OnceLock::new();
+static HIGH_HEART_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
+static HIGH_CUTAWAY_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
+static CUT_MEDIUM_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
+static OVERVIEW_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
+
+fn mesh_clone(m: &Mesh) -> Mesh {
+    Mesh {
+        vertices: m.vertices.clone(),
+        indices: m.indices.clone(),
+    }
+}
+
+fn decode_jpeg(jpeg: &[u8]) -> RgbaImage {
+    image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+        .unwrap()
+        .into_rgba8()
+}
+
+fn upload_texture(d: &Device, q: &Queue, pixels: &RgbaImage) -> TextureView {
+    let size = Extent3d {
+        width: pixels.width(),
+        height: pixels.height(),
+        depth_or_array_layers: 1,
+    };
+    let texture = d.create_texture(&TextureDescriptor {
+        label: Some("Grab3D heart material"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8Unorm,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    q.write_texture(
+        texture.as_image_copy(),
+        pixels.as_raw(),
+        TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(size.width * 4),
+            rows_per_image: None,
+        },
+        size,
+    );
+    texture.create_view(&Default::default())
+}
+
+fn heart_full() -> &'static (Mesh, [&'static [u8]; 3]) {
+    HEART_FULL.get_or_init(|| {
+        let (doc, bin) = parse(HEART);
+        (decode(&doc, bin, false), maps(&doc, bin))
+    })
+}
+
+fn cutaway_full() -> &'static (Mesh, [&'static [u8]; 3]) {
+    CUTAWAY_FULL.get_or_init(|| {
+        let (doc, bin) = parse(CUTAWAY);
+        (decode(&doc, bin, true), maps(&doc, bin))
+    })
+}
+
+fn cutaway_medium_mesh() -> &'static Mesh {
+    CUTAWAY_MEDIUM.get_or_init(|| {
+        let (doc, bin) = parse(include_bytes!("../assets/cutaway-medium.glb"));
+        decode(&doc, bin, true)
+    })
+}
+
+fn overview_mesh() -> &'static Mesh {
+    OVERVIEW_MESH.get_or_init(|| {
+        let (doc, bin) = parse(include_bytes!("../assets/overview.glb"));
+        decode(&doc, bin, false)
+    })
+}
+
 /// Public decode entry point for the asset_decode bench (D-13 instrument).
-/// Times the full-detail HEART parse+decode+maps path. Task 1 lands this as the
-/// UNcached path so the before-number is honest; Task 2 memoizes behind it.
+/// Memoized full-detail HEART parse+decode+maps; cache hits reconstruct the
+/// mesh Vecs (memcpy) instead of re-parsing. Same entry point before/after.
 pub fn decode_path() -> (Mesh, [&'static [u8]; 3]) {
-    let (doc, bin) = parse(HEART);
-    (decode(&doc, bin, false), maps(&doc, bin))
+    let cached = heart_full();
+    (mesh_clone(&cached.0), cached.1)
 }
 
 pub fn load(
@@ -121,60 +207,36 @@ pub fn load(
             std::array::from_fn(|_| blank.create_view(&Default::default())),
         );
     }
-    let (mesh, images) = if level == Realism::High {
-        let (doc, bin) = parse(if section { CUTAWAY } else { HEART });
-        (decode(&doc, bin, section), maps(&doc, bin))
+    let (mesh, pixels): (Mesh, &[RgbaImage]) = if level == Realism::High {
+        if section {
+            let cached = cutaway_full();
+            let px: &[RgbaImage] = HIGH_CUTAWAY_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
+            (mesh_clone(&cached.0), px)
+        } else {
+            let cached = heart_full();
+            let px: &[RgbaImage] = HIGH_HEART_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
+            (mesh_clone(&cached.0), px)
+        }
     } else if section {
-        let (doc, bin) = parse(include_bytes!("../assets/cutaway-medium.glb"));
-        (
-            decode(&doc, bin, true),
+        let px: &[RgbaImage] = CUT_MEDIUM_PIXELS.get_or_init(|| {
             [
-                include_bytes!("../assets/cut-color.jpg").as_slice(),
-                include_bytes!("../assets/cut-normal.jpg").as_slice(),
-                include_bytes!("../assets/cut-surface.jpg").as_slice(),
-            ],
-        )
-    } else {
-        (
-            overview(),
-            [
-                include_bytes!("../assets/color.jpg").as_slice(),
-                include_bytes!("../assets/normal.jpg").as_slice(),
-                include_bytes!("../assets/surface.jpg").as_slice(),
-            ],
-        )
-    };
-    let textures = images.map(|jpeg| {
-        let pixels = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
-            .unwrap()
-            .into_rgba8();
-        let size = Extent3d {
-            width: pixels.width(),
-            height: pixels.height(),
-            depth_or_array_layers: 1,
-        };
-        let texture = d.create_texture(&TextureDescriptor {
-            label: Some("Grab3D heart material"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-            view_formats: &[],
+                decode_jpeg(include_bytes!("../assets/cut-color.jpg").as_slice()),
+                decode_jpeg(include_bytes!("../assets/cut-normal.jpg").as_slice()),
+                decode_jpeg(include_bytes!("../assets/cut-surface.jpg").as_slice()),
+            ]
         });
-        q.write_texture(
-            texture.as_image_copy(),
-            pixels.as_raw(),
-            TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(size.width * 4),
-                rows_per_image: None,
-            },
-            size,
-        );
-        texture.create_view(&Default::default())
-    });
+        (mesh_clone(cutaway_medium_mesh()), px)
+    } else {
+        let px: &[RgbaImage] = OVERVIEW_PIXELS.get_or_init(|| {
+            [
+                decode_jpeg(include_bytes!("../assets/color.jpg").as_slice()),
+                decode_jpeg(include_bytes!("../assets/normal.jpg").as_slice()),
+                decode_jpeg(include_bytes!("../assets/surface.jpg").as_slice()),
+            ]
+        });
+        (mesh_clone(overview_mesh()), px)
+    };
+    let textures: [TextureView; 3] = std::array::from_fn(|i| upload_texture(d, q, &pixels[i]));
     (mesh, textures)
 }
 
