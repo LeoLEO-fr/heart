@@ -64,6 +64,31 @@ impl Blood {
             137
         };
         let n = a.systemic.len().max(a.pulmonary.len());
+        // Pre-pass: count exactly the segments the build loop below pushes —
+        // same length filter (skip when length < 0.00001) and same
+        // first-occurrence rule (ranges[id] starts as None) — so the reserve
+        // is never under-sized and no realloc growth returns. Capacity only;
+        // storage_bytes() (len-based) is unchanged.
+        let mut est = 0;
+        let mut built = vec![false; a.parts.len()];
+        for i in 0..n {
+            let sys = &a.systemic[i % a.systemic.len()];
+            let pulm = &a.pulmonary[(i * stride) % a.pulmonary.len()];
+            for route in [sys, pulm] {
+                for &id in route.iter() {
+                    if built[id] {
+                        continue;
+                    }
+                    built[id] = true;
+                    for pts in a.parts[id].points.windows(2) {
+                        if (pts[1] - pts[0]).length() >= 0.00001 {
+                            est += 1;
+                        }
+                    }
+                }
+            }
+        }
+        segments.geometry.reserve(est);
         for i in 0..n {
             let first = segments.routes.len();
             let sys = &a.systemic[i % a.systemic.len()];
