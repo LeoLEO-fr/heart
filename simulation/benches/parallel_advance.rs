@@ -1,17 +1,38 @@
 //! Criterion microbench for the CPU-fallback Cell::advance loop (D-12 measure-first).
 //! Copies the cpu_particles.rs harness shape EXACTLY — workload constants unchanged
-//! per D-02 (600 frames, dt=1/60, 13,345 cells). Task 1 times the SINGLE-THREAD
-//! advance; Task 2 adds the chunked parallel bench_function for direct comparison.
+//! per D-02 (600 frames, dt=1/60, 13,345 cells). Times SINGLE-THREAD vs chunked
+//! std::thread parallel advance over the SAME workload for direct comparison.
 
 use anatomy::Atlas;
 use criterion::{Criterion, criterion_group, criterion_main};
 use simulation::Sim;
-use simulation::blood::Blood;
+use simulation::blood::{Blood, Cell, Segments};
 use std::hint::black_box;
 
 #[path = "common.rs"]
 #[allow(dead_code)]
 mod common;
+
+/// Chunked std::thread parallel advance (inline measurement instrument). Calls the
+/// SAME Cell::advance per cell (single source of truth — parity-safe). Cells are
+/// independent; segments shared immutable. std-only, no unsafe, no rayon (D-04/D-15).
+fn advance_parallel(cells: &mut [Cell], segments: &Segments, flow: [f32; 4]) {
+    let threads = std::thread::available_parallelism()
+        .map(|v| v.get())
+        .unwrap_or(4)
+        .max(1)
+        .min(cells.len());
+    let chunk = cells.len().div_ceil(threads);
+    std::thread::scope(|s| {
+        for part in cells.chunks_mut(chunk) {
+            s.spawn(move || {
+                for cell in part {
+                    cell.advance(segments, flow);
+                }
+            });
+        }
+    });
+}
 
 fn bench(c: &mut Criterion) {
     let atlas = black_box(Atlas::build());
@@ -29,6 +50,16 @@ fn bench(c: &mut Criterion) {
                 for cell in &mut cells {
                     cell.advance(&blood.segments, flow);
                 }
+            }
+            black_box(cells.as_ptr())
+        });
+    });
+    group.bench_function("parallel", |b| {
+        b.iter(|| {
+            for _ in 0..common::PARTICLE_FRAMES {
+                let mut sim = Sim::default();
+                let flow = sim.tick(common::TICK_DT);
+                advance_parallel(&mut cells, &blood.segments, flow);
             }
             black_box(cells.as_ptr())
         });
