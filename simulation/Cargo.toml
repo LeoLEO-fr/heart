@@ -23,3 +23,7 @@ harness = false
 [[bench]]
 name = "cpu_particles"
 harness = false
+
+[[bench]]
+name = "parallel_advance"
+harness = false
