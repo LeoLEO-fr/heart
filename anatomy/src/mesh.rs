@@ -26,6 +26,12 @@ impl Mesh {
     ) {
         let (id, circuit, mat, oxygen) = tag;
         let [nx, ny] = grid;
+        // Exact capacity: grid size is known upfront — (nx+1)*(ny+1) vertices,
+        // 6 indices per quad cell where i * j > 0 (nx * ny cells). Mirrors the
+        // build loop exactly. reserve_exact avoids compounding on the mesh vec
+        // that accumulates across surface() calls. Capacity only.
+        self.vertices.reserve_exact((nx + 1) * (ny + 1));
+        self.indices.reserve_exact(nx * ny * 6);
         let base = self.vertices.len() as u32;
         for i in 0..=ny {
             let y = i as f32 / ny as f32;
@@ -178,6 +184,41 @@ impl Mesh {
     }
     fn network_mesh(a: &Atlas, detail: bool, realistic: bool) -> Self {
         let mut m = Self::default();
+        // Pre-compute the exact total vertex/index capacity for every vessel
+        // tube using the SAME ring/step selection as tube(), then reserve once.
+        // A single upfront reserve_exact avoids the per-tube realloc growth
+        // (per-tube reserve on this accumulating mesh is O(n^2) copying). The
+        // sew() bridge appends indices afterwards and may grow the index vec
+        // once; vertex count is exact so no vertex realloc occurs.
+        let mut est_v = 0usize;
+        let mut est_i = 0usize;
+        for p in a.parts.iter().filter(|p| p.vessel()) {
+            let n = if p.radius > 0.3 {
+                if detail { 22 } else { 10 }
+            } else if detail {
+                8
+            } else {
+                5
+            };
+            let n = if realistic && detail {
+                if p.radius > 0.3 {
+                    40
+                } else if p.radius > 0.10 {
+                    16
+                } else {
+                    8
+                }
+            } else {
+                n
+            };
+            let ring = n + usize::from(realistic);
+            let stride = if detail { 1 } else { 3 };
+            let steps = (p.points.len() - 1).div_ceil(stride) + 1;
+            est_v += steps * ring;
+            est_i += (steps - 1) * n * 6;
+        }
+        m.vertices.reserve_exact(est_v);
+        m.indices.reserve_exact(est_i);
         let mut tubes = vec![junction::Tube::default(); a.parts.len()];
         for (id, p) in a.parts.iter().enumerate() {
             if p.vessel() {

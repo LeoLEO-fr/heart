@@ -224,7 +224,17 @@ fn smooth(nodes: &[Vec3]) -> Vec<Vec3> {
     let Some(&last) = nodes.last() else {
         return Vec::new();
     };
-    let mut pts = vec![];
+    // Pre-pass: sum the exact per-segment counts the loop below pushes (same
+    // distance/ceil/clamp expression), so pts never grows by push. Capacity
+    // only — len/values unchanged; +1 for the final pts.push(last).
+    let total: usize = (0..nodes.len() - 1)
+        .map(|i| {
+            (nodes[i].distance(nodes[i + 1]) * 2.5)
+                .ceil()
+                .clamp(5., 30.) as usize
+        })
+        .sum();
+    let mut pts = Vec::with_capacity(total + 1);
     for i in 0..nodes.len() - 1 {
         let a = nodes[i];
         let b = nodes[i + 1];
