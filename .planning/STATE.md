@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 
 Phase: 5 — Runtime Memory Optimization (v1.1) — Wave 1 COMPLETE (baseline measured on main: startup VmHWM ~1.24 GB, steady 871-933 MiB; T1 worth -192/-384 MiB; honest ceiling: <=400 MB peak unreachable on current main)
 Plan: —
-Status: Executing Phase 5 — Wave 1 done (HEAD 4ebf8e7); Wave 2 (T1 evictable pixel cache) next
-Last activity: 2026-12-16 — Wave 1 complete: 05-METRICS-runtime-baseline.md (six §6 measurements, coexistence ANSWERED: both High pixel sets coexist, worst-case 456.3 MiB retained)
+Status: Executing Phase 5 — Waves 1-2 done (HEAD 57eca53); Wave 2 T1 REJECTED at adoption gate (measured RSS ~0%, volatility ±195 MiB), reverted, negative result documented; Wave 3 (T2/T3) next
+Last activity: 2026-12-16 — Wave 2 negative result: T1 pixel eviction implemented + measured + REJECTED (RSS ~0% vs ≥5% gate; ±195 MiB host volatility swamps 192 MiB signal; PNG-identical, bench parity intact; reverted). Lesson: use deterministic retained_bytes; ≤400 MB needs arena/baseline-floor work, not cache eviction
 
 ## Performance Metrics
 
