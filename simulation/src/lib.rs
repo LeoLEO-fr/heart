@@ -46,6 +46,8 @@ pub struct Sim {
     pub params: Params,
     pub beat: Beat,
     pub history: History,
+    /// EXPERIMENT E-04: selectable ECG lead (default II = legacy trace).
+    pub ecg_lead: Lead,
     pub paused: bool,
     travel: f64,
     steady: f64,
@@ -57,6 +59,7 @@ impl Default for Sim {
             params,
             beat: Beat { phase: 0. },
             history: History::new(params.hr),
+            ecg_lead: Lead::default(),
             paused: false,
             travel: 0.,
             steady: 0.,
@@ -76,7 +79,8 @@ impl Sim {
         } else {
             elapsed.min(0.1) * p.speed
         };
-        self.history.advance(self.beat.phase, p.hr, dt);
+        self.history
+            .advance(self.beat.phase, p.hr, dt, self.ecg_lead);
         self.beat.phase = (self.beat.phase + dt * p.hr / 60.).fract();
         let [_, _, out, inlet] = self.beat.motion(p.sv);
         let press = p.pressure();

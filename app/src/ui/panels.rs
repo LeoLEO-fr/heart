@@ -434,6 +434,23 @@ impl Atlas {
             CAPTION,
             pal.muted,
         );
+        // EXPERIMENT E-04: lead selector row (I / II / III / V1) - educational,
+        // non-diagnostic. Switching the lead regenerates the stored trace.
+        for (i, lead) in simulation::Lead::ALL.into_iter().enumerate() {
+            if button(
+                ui,
+                box_at(
+                    chart.left_bottom() + vec2(230. + 34. * i as f32, 6.),
+                    30.,
+                    23.,
+                ),
+                lead.name(),
+                self.sim.ecg_lead == lead,
+            ) {
+                self.sim.ecg_lead = lead;
+                self.sim.history = simulation::History::new_with(lead, self.sim.params.hr);
+            }
+        }
         for (i, n) in [3, 5, 8].into_iter().enumerate() {
             if button(
                 ui,
