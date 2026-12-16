@@ -96,7 +96,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-16 21:45
-Stopped at: Milestone v1.1 COMPLETE (main @ 44eb182; VERIFIED passed 40e9887). No remote pushes; main ~102 ahead / 0 behind origin. Experiment branch untouched at cb15ce4. Remaining measured options NOT adopted: arena-discipline experiments (MALLOC_ARENA_MAX), KTX2/f16 as D-15-gated last resorts.
+Stopped at: Post-milestone user-directed actions (2026-12-16) — experimental code E-01 + E-04 cherry-picked INTO main (b78f872, 6e72dd6) and repo SYNCED/pushed to origin (fast-forward, 107 commits; origin/main == local main == 6e72dd6). This supersedes the mission's 'experiment never merged' + 'no remote pushes' constraints (user direction). Validation pre-push: fmt/clippy green, 50 tests passed, capture parity green dark+light. Experiment branch remains at cb15ce4 (unchanged). Remaining measured options NOT adopted: arena-discipline (MALLOC_ARENA_MAX), KTX2/f16.
 Resume file: None
 
-**Mission constraints (persistent):** SAFE RUST ONLY; no remote pushes; no destructive git; do not weaken tests; Phase 2 only on experiment/creative-evolution.
+**Mission constraints (persistent):** SAFE RUST ONLY; no destructive git; do not weaken tests. NOTE: remote pushes + experiment-merge-to-main are now PERMITTED on explicit user direction (2026-12-16) — main is no longer frozen.
