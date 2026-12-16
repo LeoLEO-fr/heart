@@ -23,7 +23,7 @@ const SECTION: f32 = 16.;
 const BODY: f32 = 13.5;
 const CAPTION: f32 = 11.5;
 const DISPLAY: f32 = 30.;
-const MODES: [&str; 3] = ["Anatomy", "Heart section", "Microscopy"];
+const MODES: [&str; 2] = ["Anatomy", "Microscopy"];
 // Anatomy view presets shared by the desktop and compact layouts (name, camera distance).
 const VIEW_PRESETS: [(&str, f32); 3] = [("Full body", 310.), ("Thorax", 62.), ("Heart", 29.)];
 
@@ -264,11 +264,7 @@ impl Atlas {
             self.mode = 0;
             self.references = true
         }
-        if id < 8 {
-            self.mode = 1
-        } else if p.vessel()
-            && (self.imported_section() || p.radius < 0.52 || p.center.length() > 14.)
-        {
+        if p.vessel() && (self.imported_section() || p.radius < 0.52 || p.center.length() > 14.) {
             self.mode = 0
         }
         let dist = if id < 8 {

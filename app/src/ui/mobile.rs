@@ -40,8 +40,7 @@ impl Atlas {
         let x = all.center().x - width * 3.5;
         for (i, (glyph, name)) in [
             ("body", MODES[0]),
-            ("heart", MODES[1]),
-            ("cells", MODES[2]),
+            ("cells", MODES[1]),
             (
                 if self.sim.paused { "play" } else { "pause" },
                 if self.sim.paused { "Resume" } else { "Pause" },
@@ -57,7 +56,7 @@ impl Atlas {
             let active = if self.controls {
                 i == 4
             } else {
-                i == self.mode
+                i == if self.mode == 0 { 0 } else { 1 }
             };
             let res = hit(ui, r, ("mobile", i)).on_hover_text(tr(name));
             let cell = r.shrink(4.);
@@ -78,7 +77,7 @@ impl Atlas {
                 ui,
                 r.center(),
                 glyph,
-                if active || i == 3 {
+                if active || i == 2 {
                     pal.accent
                 } else {
                     pal.text
@@ -86,13 +85,13 @@ impl Atlas {
             );
             if res.clicked() {
                 match i {
-                    0..=2 => {
+                    0..=1 => {
                         self.controls = false;
-                        self.switch(i);
+                        self.switch(if i == 0 { 0 } else { 2 });
                     }
-                    3 => self.sim.paused = !self.sim.paused,
-                    4 => self.controls = !self.controls,
-                    5 => self.settings = true,
+                    2 => self.sim.paused = !self.sim.paused,
+                    3 => self.controls = !self.controls,
+                    4 => self.settings = true,
                     _ => {
                         self.controls = false;
                         self.presentation = true;

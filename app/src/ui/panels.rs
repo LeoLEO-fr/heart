@@ -8,7 +8,7 @@ impl Atlas {
         left(ui, c + vec2(41., -1.), "Pulse Atlas", TITLE, p.text);
         // iOS-style segmented control: recessed track, selected segment is the
         // active surface with accent text; hover only lifts text weight.
-        let widths = [125., 159., 155.];
+        let widths = [125., 155.];
         let seg_h = 32.;
         let track = box_at(
             r.min + vec2(210., (r.height() - seg_h - 6.) * 0.5),
@@ -20,11 +20,12 @@ impl Atlas {
         for (i, name) in MODES.iter().enumerate() {
             let rect = box_at(track.min + vec2(x, 3.), widths[i], seg_h);
             let response = hit(ui, rect, name);
-            if self.mode == i {
+            let mode = if i == 0 { 0 } else { 2 };
+            if self.mode == mode {
                 ui.painter()
                     .rect_filled(rect, 9., p.accent.gamma_multiply(0.2));
             }
-            let col = if self.mode == i {
+            let col = if self.mode == mode {
                 p.accent_text
             } else if response.hovered() {
                 p.text
@@ -34,12 +35,12 @@ impl Atlas {
             icon(
                 ui,
                 rect.left_center() + vec2(21., 0.),
-                ["body", "heart", "cells"][i],
+                ["body", "cells"][i],
                 col,
             );
             left(ui, rect.left_center() + vec2(39., 0.), tr(name), BODY, col);
             if response.clicked() {
-                self.switch(i)
+                self.switch(mode)
             }
             x += widths[i];
         }
@@ -332,7 +333,7 @@ impl Atlas {
                 } else if micro {
                     tr("Microscopy")
                 } else if selected < 8 || part.kind == Kind::Transit {
-                    tr("Heart section")
+                    tr("Focus")
                 } else {
                     tr("Lung vessels")
                 },
@@ -344,7 +345,7 @@ impl Atlas {
                 } else if micro {
                     self.switch(2)
                 } else if selected < 8 || part.kind == Kind::Transit {
-                    self.switch(1)
+                    self.focus(selected)
                 } else {
                     self.focus(selected);
                     self.circuit = 2
