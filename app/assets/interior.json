@@ -1,0 +1,68 @@
+{
+  "sources": {
+    "human-heart.glb": "8ef01812200a1a388c12cdd79ac0c052cd86f9dfcc941f89c1124a48ebf9c45c",
+    "cutaway.glb": "1e7a92b68eab6e303a8bd39103b0812b31bf24fd3a16fd91664a1abaeb0ca2d5"
+  },
+  "triangles": {
+    "interior": 285685,
+    "medium": 45709
+  },
+  "source_cutaway_triangles": 799999,
+  "fitted_vertices": 182119,
+  "inset_cm": 0.25,
+  "fit_scale": [
+    1.0,
+    0.84,
+    0.72
+  ],
+  "fit_offset_cm": [
+    0.2,
+    -0.5,
+    0.35
+  ],
+  "landmarks_cm": [
+    [
+      -2.05,
+      0.718,
+      1.322
+    ],
+    [
+      -1.45,
+      -2.936,
+      1.97
+    ],
+    [
+      2.85,
+      0.718,
+      1.394
+    ],
+    [
+      2.3,
+      -2.936,
+      2.078
+    ],
+    [
+      -1.95,
+      -0.92,
+      1.7756
+    ],
+    [
+      2.52,
+      -0.542,
+      2.1356
+    ],
+    [
+      1.05,
+      1.1296,
+      1.8476
+    ],
+    [
+      -0.31,
+      2.482,
+      1.6604
+    ]
+  ],
+  "projected_vertices": 46510,
+  "largest_projection_cm": 2.3150468917499047,
+  "fluid_domain": false
+}
