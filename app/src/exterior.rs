@@ -6,21 +6,25 @@ use std::sync::OnceLock;
 use tracing::debug;
 use wgpu::*;
 
+mod interior;
+pub use interior::load as load_interior;
+
 const CUTAWAY: &[u8] = include_bytes!("../assets/cutaway.glb");
 const HEART: &[u8] = include_bytes!("../assets/human-heart.glb");
 
-// Approximate chamber and valve landmarks for the one-piece Grab3D cutaway.
+// Approximate chamber/valve landmarks after registering the cutaway's interior
+// to the complete exterior. Keep in sync with assets/interior.json.
 // Same order as RA, RV, LA, LV, tricuspid, mitral, pulmonary, aortic in anatomy.
 // xyz in atlas cm, w is the picking radius.
 pub const LANDMARKS: [[f32; 4]; 8] = [
-    [-2.25, 1.45, 1.35, 1.55],
-    [-1.65, -2.9, 2.25, 1.65],
-    [2.65, 1.45, 1.45, 1.45],
-    [2.1, -2.9, 2.4, 1.7],
-    [-2.15, -0.5, 1.98, 0.8],
-    [2.32, -0.05, 2.48, 0.85],
-    [0.85, 1.94, 2.08, 0.72],
-    [-0.51, 3.55, 1.82, 0.72],
+    [-2.05, 0.718, 1.322, 1.3],
+    [-1.45, -2.936, 1.97, 1.39],
+    [2.85, 0.718, 1.394, 1.22],
+    [2.3, -2.936, 2.078, 1.43],
+    [-1.95, -0.92, 1.7756, 0.67],
+    [2.52, -0.542, 2.1356, 0.71],
+    [1.05, 1.1296, 1.8476, 0.6],
+    [-0.31, 2.482, 1.6604, 0.6],
 ];
 
 fn vertex(xyz: [f32; 3], normal: [f32; 3], uv: [f32; 2], section: bool) -> Vertex {
@@ -299,7 +303,7 @@ fn cutaway_assets() {
 /// populated OnceLock slots × their exact sizes. Complements RSS — answers
 /// WHICH caches are populated without wall-clock or allocator introspection.
 pub fn retained_bytes() -> usize {
-    let mut bytes = 0;
+    let mut bytes = interior::retained_bytes();
     if let Some((mesh, _)) = HEART_FULL.get() {
         bytes += mesh_bytes(mesh);
     }

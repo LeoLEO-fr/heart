@@ -131,6 +131,49 @@ struct Model {
     group: BindGroup,
     heart: Geometry,
     overview: Option<Geometry>,
+    interior: Option<Interior>,
+}
+struct Interior {
+    group: BindGroup,
+    geometry: Geometry,
+}
+fn material_group(
+    d: &Device,
+    frame: &Buffer,
+    bindings: &BindGroupLayout,
+    textures: &[TextureView; 3],
+) -> BindGroup {
+    let sampler = d.create_sampler(&SamplerDescriptor {
+        min_filter: FilterMode::Linear,
+        mag_filter: FilterMode::Linear,
+        ..Default::default()
+    });
+    d.create_bind_group(&BindGroupDescriptor {
+        label: None,
+        layout: bindings,
+        entries: &[
+            BindGroupEntry {
+                binding: 0,
+                resource: frame.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 1,
+                resource: BindingResource::TextureView(&textures[0]),
+            },
+            BindGroupEntry {
+                binding: 2,
+                resource: BindingResource::TextureView(&textures[1]),
+            },
+            BindGroupEntry {
+                binding: 3,
+                resource: BindingResource::TextureView(&textures[2]),
+            },
+            BindGroupEntry {
+                binding: 4,
+                resource: BindingResource::Sampler(&sampler),
+            },
+        ],
+    })
 }
 impl Model {
     fn new(
@@ -142,39 +185,10 @@ impl Model {
         level: Realism,
         cutaway: bool,
     ) -> Self {
-        let (mesh, textures) = crate::exterior::load(d, q, a, level, cutaway);
-        let sampler = d.create_sampler(&SamplerDescriptor {
-            min_filter: FilterMode::Linear,
-            mag_filter: FilterMode::Linear,
-            ..Default::default()
-        });
-        let group = d.create_bind_group(&BindGroupDescriptor {
-            label: None,
-            layout: bindings,
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: frame.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::TextureView(&textures[0]),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: BindingResource::TextureView(&textures[1]),
-                },
-                BindGroupEntry {
-                    binding: 3,
-                    resource: BindingResource::TextureView(&textures[2]),
-                },
-                BindGroupEntry {
-                    binding: 4,
-                    resource: BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
-
+        // Every imported view uses the same complete exterior. A section clips
+        // that shell and reveals the separately fitted internal tissue.
+        let (mesh, textures) = crate::exterior::load(d, q, a, level, false);
+        let group = material_group(d, frame, bindings, &textures);
         let high = level == Realism::High;
         Self {
             cutaway,
@@ -182,8 +196,32 @@ impl Model {
             group,
             heart: Geometry::new(d, mesh),
             overview: (high && !cutaway).then(|| Geometry::new(d, crate::exterior::overview())),
+            interior: None,
         }
     }
+
+    fn prepare_interior(
+        &mut self,
+        d: &Device,
+        q: &Queue,
+        frame: &Buffer,
+        bindings: &BindGroupLayout,
+    ) {
+        if self.interior.is_none() {
+            let (mesh, textures) = crate::exterior::load_interior(d, q, self.level);
+            self.interior = Some(Interior {
+                group: material_group(d, frame, bindings, &textures),
+                geometry: Geometry::new(d, mesh),
+            });
+        }
+    }
+}
+
+fn needs_interior(level: Realism, frame: &Frame) -> bool {
+    level != Realism::Low
+        && frame.view[0] != 2.
+        && (frame.options[1] > 0.
+            || glam::Vec3::from_slice(&frame.eye).distance(glam::vec3(0.6, -1., 0.35)) < 12.)
 }
 pub struct Gpu {
     frame: Buffer,
@@ -422,6 +460,14 @@ impl CallbackTrait for Draw {
                 "anatomy model built"
             );
         }
+        // Do not decode/upload another set of 4K maps for a distant opaque
+        // heart. The interior is loaded once when a section or close view needs it.
+        if needs_interior(self.realism, &self.frame) {
+            g.model
+                .as_mut()
+                .unwrap()
+                .prepare_interior(d, q, &g.frame, &g.bindings);
+        }
         if self.frame.view[0] != 2. && !cutaway {
             g.vessels[usize::from(self.detail)].get_or_insert_with(|| {
                 let mesh = if self.realism == Realism::High {
@@ -500,6 +546,14 @@ impl CallbackTrait for Draw {
         } else {
             model.heart.draw(pass, 1)
         }
+        if needs_interior(self.realism, &self.frame)
+            && let Some(interior) = &model.interior
+        {
+            pass.set_bind_group(0, &interior.group, &[]);
+            interior.geometry.draw(pass, 1);
+            // Particles and surrounding anatomy must use the exterior's group.
+            pass.set_bind_group(0, &model.group, &[]);
+        }
         if self.show_cells {
             pass.set_pipeline(&g.particles);
             let instances = if micro {
@@ -534,6 +588,23 @@ impl CallbackTrait for Draw {
             }
         }
     }
+}
+
+#[test]
+fn internal_tissue_is_lazy_and_quality_aware() {
+    let mut frame = Frame::zeroed();
+    frame.eye = [0., 0., 29., 1.];
+    assert!(!needs_interior(Realism::High, &frame));
+    frame.options[1] = 1.;
+    assert!(needs_interior(Realism::High, &frame));
+    assert!(needs_interior(Realism::Medium, &frame));
+    assert!(!needs_interior(Realism::Low, &frame));
+    frame.view[0] = 2.;
+    assert!(!needs_interior(Realism::High, &frame));
+    frame.options[1] = 0.;
+    frame.view[0] = 0.;
+    frame.eye = [0., -1., 2., 1.];
+    assert!(needs_interior(Realism::High, &frame));
 }
 
 #[cfg(test)]

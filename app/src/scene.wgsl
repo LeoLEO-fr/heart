@@ -29,13 +29,15 @@ struct Out {
     @location(3) selection:f32, @location(4) radius:f32
 }
 fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
+fn imported(mat:f32)->bool{return mat==12. || mat==16.;}
+fn vessel(mat:f32)->bool{return mat>=13. && mat<=15.;}
 @vertex fn organ(i:Vertex)->Out{
     let mat=round(i.p.w);
     let id=round(i.attrs.x);
     var p=i.p.xyz;
     let a=i.anchor.xyz;
-    if mat==12. {
-        if frame.options.y>0. {
+    if imported(mat) {
+        if mat==16. {
             // The GLB has no rig. Deform the valve regions locally while
             // keeping continuity with the surrounding tissue.
             for(var j=4u;j<8u;j++){
@@ -54,7 +56,7 @@ fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
         let radial=mat2x2f(cos(twist),sin(twist),-sin(twist),cos(twist))*d.xz;
         p=a+vec3f(radial.x*(1.-shortening*.72),d.y*(1.-shortening*.56),radial.y*(1.-shortening*.8));
     }
-    if mat>=13. {
+    if vessel(mat) {
         // Illustrative arterial distension during ventricular ejection.
         let pulse=select(0.,frame.beat.y*.22,mat==13.);
         p=a+(p-a)*frame.options.x*(1.+pulse);
@@ -152,7 +154,7 @@ fn visible_wall(i:Out,front:bool)->bool {
     let dy=dpdy(p);
     let du=dpdx(uv);
     let dv=dpdy(uv);
-    if mat==12. {
+    if imported(mat) {
         let normal_tex=textureSampleLevel(heart_normal,heart_sampler,uv,0.).xyz*2.-1.;
         let s=cross(dy,n);
         let t=cross(n,dx);
@@ -170,7 +172,10 @@ fn visible_wall(i:Out,front:bool)->bool {
     var alpha=1.;
     var gloss=.39;
     let grain=hash(floor(p.xy*80.)+floor(p.z*25.));
-    if mat==12. {
+    if imported(mat) {
+        // A dedicated section removes only the anterior exterior. The home
+        // view keeps its opaque 800K shell; interior tissue is a separate draw.
+        if mat==12. && frame.options.y>0. && p.z>.6 && p.y<3.2 {discard;}
         base=textureSampleLevel(heart_color,heart_sampler,uv,0.).rgb;
         let roughness=textureSampleLevel(heart_surface,heart_sampler,uv,0.).g;
         gloss=.32*(1.-roughness*.72);
@@ -179,11 +184,11 @@ fn visible_wall(i:Out,front:bool)->bool {
             let emphasis=1.-smoothstep(.25,1.18,distance(p,selected.xyz)/selected.w);
             base+=vec3f(.03,.30,.26)*emphasis;
         }
-    }else if mat==0. || mat>=13. {
+    }else if mat==0. || vessel(mat) {
         if !visible_wall(i,front) {discard;}
         alpha=.66+.29*rim;
         base*=.91;
-        if mat>=13. {
+        if vessel(mat) {
             // Wall fibres follow the vessel's local frame. Suppress fine
             // striations when a pixel spans multiple fibres.
             let angle=uv.x*6.2831853;
@@ -238,6 +243,6 @@ fn visible_wall(i:Out,front:bool)->bool {
         color=mix(color,mix(vec3f(.07,.08,.10),vec3f(.93,.93,.95),frame.palette.x),.78);
         alpha*=.48;
     }
-    if i.selection>0. && (mat<6. || mat>=13.) {color+=i.selection*mix(vec3f(.10,.34,.62),vec3f(.16,.44,.75),frame.palette.x)*(.55+rim*2.);}
+    if i.selection>0. && (mat<6. || vessel(mat)) {color+=i.selection*mix(vec3f(.10,.34,.62),vec3f(.16,.44,.75),frame.palette.x)*(.55+rim*2.);}
     return vec4f(color,alpha);
 }
