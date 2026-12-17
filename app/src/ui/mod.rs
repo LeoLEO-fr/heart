@@ -470,6 +470,32 @@ impl eframe::App for Atlas {
 }
 #[cfg(test)]
 impl Atlas {
+    pub fn inspect_composite(&mut self, name: &str) {
+        let section = name.contains("section") || name == "composite-systole";
+        self.switch(if section { 1 } else { 0 });
+        self.realism = if name.ends_with("medium") {
+            Realism::Medium
+        } else {
+            Realism::High
+        };
+        self.camera = Camera::new(if name == "composite-inside" {
+            let chamber = glam::Vec3::from_slice(&crate::exterior::LANDMARKS[an::LV]);
+            Pose::front(chamber - glam::Vec3::Z * 0.4, 0.4)
+        } else {
+            Pose::front(v(0.6, 0.6, 0.), 29.)
+        });
+        self.sim.paused = true;
+        self.sim.beat.phase = if name == "composite-systole" {
+            0.5
+        } else {
+            0.15
+        };
+        self.presentation = true;
+        self.references = false;
+        self.cells = false;
+        self.labels = false;
+    }
+
     pub fn inspect_joint(&mut self, name: &str) {
         let (center, distance) = match name {
             "shoulder-high" | "shoulder-low" | "shoulder-medium" => (v(-18.4, 7.35, 0.), 6.),

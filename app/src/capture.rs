@@ -102,7 +102,17 @@ fn capture() {
         "phone-settings",
     ];
     let joints = phone.is_none() && std::env::var_os("PULSE_JOINTS").is_some();
-    let screens: &[&str] = if joints {
+    let composite = phone.is_none() && std::env::var_os("PULSE_COMPOSITE").is_some();
+    let screens: &[&str] = if composite {
+        &[
+            "composite-closed",
+            "composite-section-shell",
+            "composite-section-high",
+            "composite-section-medium",
+            "composite-inside",
+            "composite-systole",
+        ]
+    } else if joints {
         &[
             "shoulder-high",
             "shoulder-medium",
@@ -117,6 +127,7 @@ fn capture() {
     } else {
         &desktop
     };
+    let mut shell_pixels = Vec::new();
     for (index, name) in screens.iter().enumerate() {
         use crate::realism::Realism;
         app.realism = match index {
@@ -126,6 +137,9 @@ fn capture() {
         };
         if joints {
             app.inspect_joint(name);
+        }
+        if composite {
+            app.inspect_composite(name);
         }
         let mut frame = egui::FullOutput::default();
         for n in 0..15 {
@@ -145,7 +159,7 @@ fn capture() {
                     modifiers: Default::default(),
                 });
             }
-            if phone.is_some() && matches!(n, 1 | 2) {
+            if !composite && phone.is_some() && matches!(n, 1 | 2) {
                 let col = [0., 1., 2., 4., 5.][index];
                 let pos = egui::pos2(w as f32 / 2. + (col - 3.) * (w as f32 / 7.).min(84.), 25.);
                 input.events.push(egui::Event::PointerMoved(pos));
@@ -155,7 +169,8 @@ fn capture() {
                     pressed: n == 1,
                     modifiers: Default::default(),
                 });
-            } else if !joints
+            } else if !composite
+                && !joints
                 && phone.is_none()
                 && ((matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
                     || (matches!(index, 3 | 5) && (n == 5 || n == 6))
@@ -205,6 +220,13 @@ fn capture() {
         }
         let mut enc = d.create_command_encoder(&Default::default());
         let commands = renderer.update_buffers(&d, &q, &mut enc, &jobs, &desc);
+        if composite {
+            renderer
+                .callback_resources
+                .get_mut::<crate::renderer::Gpu>()
+                .unwrap()
+                .capture_interior_visible(*name != "composite-section-shell");
+        }
         {
             let mut pass = enc
                 .begin_render_pass(&RenderPassDescriptor {
@@ -248,9 +270,50 @@ fn capture() {
         d.poll(Maintain::Wait);
         {
             let pixels = buf.slice(..).get_mapped_range();
-            assert!(pixels.as_chunks::<4>().0.iter().any(|p| p[0] > 180));
+            if composite {
+                // Inside tissue can be dark red: require a substantial tissue
+                // area rather than a bright UI label or a white valve pixel.
+                let tissue = pixels
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .filter(|p| {
+                        p[0] > 40
+                            && p[0] > p[1].saturating_add(15)
+                            && p[0] > p[2].saturating_add(15)
+                    })
+                    .count();
+                assert!(
+                    tissue > (w * h / 100) as usize,
+                    "no visible tissue in {name}"
+                );
+            } else {
+                assert!(pixels.as_chunks::<4>().0.iter().any(|p| p[0] > 180));
+            }
             if name.starts_with("shoulder-") {
                 check_shoulder(&pixels, w, h);
+            }
+            if *name == "composite-section-shell" {
+                shell_pixels = pixels.to_vec();
+            } else if *name == "composite-section-high" {
+                // Same section, camera and phase, with only the internal draw
+                // enabled: loading a buffer without rendering it must fail.
+                let changed = pixels
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(shell_pixels.as_chunks::<4>().0)
+                    .filter(|(a, b)| {
+                        a[..3]
+                            .iter()
+                            .zip(&b[..3])
+                            .any(|(&a, &b)| a.abs_diff(b) > 20)
+                    })
+                    .count();
+                assert!(
+                    changed > (w * h / 100) as usize,
+                    "section did not reveal internal tissue"
+                );
             }
             let out = std::fs::File::create(format!(
                 "../target/{name}{}.png",
@@ -270,7 +333,7 @@ fn capture() {
             .get::<crate::renderer::Gpu>()
             .unwrap()
             .assert_parity(&d, &q);
-        if joints {
+        if joints || composite {
             continue;
         }
         if phone.is_some() {

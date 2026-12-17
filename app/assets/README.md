@@ -43,3 +43,15 @@ source GLB's scale/offset a second time. `interior.json` records source SHA-256
 hashes, the fit, transformed chamber/valve landmarks, triangle counts and
 projection statistics. The Blender workflow preserves UV coordinates but
 omits materials/textures to avoid embedding a second copy of the maps.
+
+With a Vulkan driver installed, capture the closed heart, High/Medium sections,
+a chamber interior and ventricular contraction using the app's actual wgpu
+renderer:
+
+```sh
+PULSE_COMPOSITE=1 cargo test --locked -p pulse-atlas capture::capture -- --ignored --nocapture
+```
+
+This capture mode enters section views directly for verification; it does not
+add a section control to the home navigation. Images are written to
+`target/composite-*.png` in the repository.

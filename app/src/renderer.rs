@@ -609,6 +609,16 @@ fn internal_tissue_is_lazy_and_quality_aware() {
 
 #[cfg(test)]
 impl Gpu {
+    pub fn capture_interior_visible(&mut self, visible: bool) {
+        if let Some(interior) = self.model.as_mut().and_then(|m| m.interior.as_mut()) {
+            interior.geometry.count = if visible {
+                (interior.geometry.i.size() / 4) as u32
+            } else {
+                0
+            };
+        }
+    }
+
     pub fn assert_parity(&self, d: &Device, q: &Queue) {
         if self.compute.is_none() {
             return;
