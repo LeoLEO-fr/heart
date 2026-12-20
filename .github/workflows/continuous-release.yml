@@ -125,8 +125,40 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm32-unknown-unknown
+      - name: Install the wasm-bindgen CLI matching Cargo.lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "wasm-bindgen"))')
+          name="wasm-bindgen-$version-x86_64-unknown-linux-musl"
+          base="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "$base/$name.tar.gz" -o "$name.tar.gz"
+          hash=$(curl -fsSL --retry 3 "$base/$name.tar.gz.sha256sum" | cut -d' ' -f1)
+          echo "$hash  $name.tar.gz" | sha256sum -c -
+          tar xzf "$name.tar.gz" "$name/wasm-bindgen"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - name: Build WebAssembly and package the static site
+        run: python3 packaging/web/build.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web
+          path: target/Pulse-Atlas-web.zip
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
-    needs: [tag, build, android, ios]
+    needs: [tag, build, android, ios, web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -145,6 +177,7 @@ jobs:
           set -euo pipefail
           mv app-debug.apk Pulse-Atlas-android-debug.apk
           packages=(
+            Pulse-Atlas-web.zip
             Pulse-Atlas-android-debug.apk
             Pulse-Atlas-iOS-arm64-unsigned.ipa
             Pulse-Atlas-iOS-Simulator-arm64.zip
@@ -173,6 +206,7 @@ jobs:
           cat > notes.md <<EOF
           Built from $GITHUB_SHA.
 
+          - **Browser** — Extract Pulse-Atlas-web.zip and serve the folder over HTTP or HTTPS. Requires WebGL 2 and WebAssembly. [Browser guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/web/README.md)
           - **Android** — Debug-signed APK for ARM64 and x86-64. [Android guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/android/README.md)
           - **iPhone and iPad** — The device IPA is unsigned and needs Apple provisioning and signing. The Simulator ZIP runs on Apple Silicon. [Installation guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packaging/ios/README.md)
           - **Windows** — Run the x86-64 or ARM64 executable.

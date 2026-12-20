@@ -1,9 +1,15 @@
 <!-- generated-by: gsd-doc-writer -->
 # Pulse Atlas
 
-A native, offline educational simulator of pulmonary and systemic circulation. The application uses Rust, wgpu, Metal on macOS, Vulkan on Linux, WGSL, glam, and egui through eframe. All geometry and shaders ship inside the binary. The schematic anatomy, hemodynamics, and synthetic ECG are intended for teaching. They have no clinical or diagnostic use.
+An educational simulator of pulmonary and systemic circulation for native devices and browsers. The same Rust simulation, WGSL shaders and egui interface run through wgpu on Metal, Vulkan or WebGL 2. Native builds embed all geometry and shaders for offline use. The schematic anatomy, hemodynamics, and synthetic ECG are intended for teaching. They have no clinical or diagnostic use.
 
 ![Pulse Atlas anatomy, heart section, microscopy and pulmonary circulation](docs/Preview.png)
+
+## Browser
+
+Extract **Pulse-Atlas-web.zip** from the combined release. In the extracted folder, run `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://localhost:8000/). Use a browser with WebAssembly and WebGL 2 enabled. A static HTTP server delivers the files and all simulation runs locally in the browser.
+
+The [browser guide](packaging/web/README.md) covers building from source, publishing under a subdirectory, controls, hardware requirements and tests.
 
 ## iPhone and iPad
 
@@ -34,7 +40,7 @@ From the workspace root with stable Rust, Cargo, a C linker, and desktop graphic
 cargo run --release --locked
 ```
 
-Cargo fetches dependencies on the first build. There is no server, runtime asset download, browser, or Tokio runtime. Metal is the default backend on macOS and Vulkan is the default on Linux. The standard wgpu environment override `WGPU_BACKEND` is honored for troubleshooting. Set `PULSE_CPU=1` to test CPU particle updates while keeping the wgpu renderer. Software Vulkan is suitable for testing but can be slow.
+Cargo fetches dependencies on the first build. The native app runs locally without a server or runtime asset downloads. Metal is the default backend on macOS and Vulkan is the default on Linux. The standard wgpu environment override `WGPU_BACKEND` is honored for troubleshooting. Set `PULSE_CPU=1` to test CPU particle updates while keeping the wgpu renderer. Software Vulkan is suitable for testing but can be slow.
 
 ## Settings
 
@@ -48,7 +54,7 @@ Click the sliders button immediately to the left of Pause, then choose **Languag
 
 ![Low, Medium and High from left to right](docs/Realism.jpg)
 
-On first launch, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language`, `theme` and `realism`. Delete `realism` to restore automatic quality selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
+In the browser, Medium is the default and High loads extra assets on demand. On desktop, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language`, `theme` and `realism`. Delete `realism` to restore automatic quality selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
 
 ## Explore
 
