@@ -42,6 +42,13 @@ pub(crate) fn palette() -> Palette {
 
 fn apply_style(ctx: &Context) {
     let p = palette();
+    // Pin egui to the in-app choice before setting its active style. Otherwise
+    // the browser's first prefers-color-scheme event can switch to an unstyled palette.
+    ctx.set_theme(if p.sky > 0.5 {
+        Theme::Light
+    } else {
+        Theme::Dark
+    });
     let radius = CornerRadius::same(p.radius);
     let mut style = Style {
         visuals: if p.sky > 0.5 {
@@ -524,7 +531,10 @@ impl Atlas {
     }
 
     pub fn check_mobile(&self, idx: usize) {
-        assert_eq!(self.mode, idx.min(2));
+        assert_eq!(self.mode, if idx < 2 { 0 } else { 2 });
+        if idx == 1 {
+            assert_eq!(self.camera.goal.distance, 29.);
+        }
         assert_eq!(self.controls, idx >= 3);
         assert_eq!(self.settings, idx == 4);
     }

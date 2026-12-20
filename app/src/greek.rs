@@ -196,6 +196,7 @@ pub(super) fn translate(key: &str) -> &str {
         "P   Atrial depolarization\nQRS   Ventricular depolarization\nT   Ventricular repolarization\nThe trace uses a normalized amplitude." => {
             "P   Εκπόλωση κόλπων\nQRS   Εκπόλωση κοιλιών\nT   Επαναπόλωση κοιλιών\nΗ κυματομορφή έχει κανονικοποιημένο πλάτος."
         }
+        "Non-diagnostic" => "Μη διαγνωστικό",
         "Educational ECG approximation  ·  Non-diagnostic" => {
             "Εκπαιδευτικό ΗΚΓ  ·  Χωρίς διαγνωστική χρήση"
         }

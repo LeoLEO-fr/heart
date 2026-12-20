@@ -160,8 +160,17 @@ fn capture() {
                 });
             }
             if !composite && phone.is_some() && matches!(n, 1 | 2) {
-                let col = [0., 1., 2., 4., 5.][index];
-                let pos = egui::pos2(w as f32 / 2. + (col - 3.) * (w as f32 / 7.).min(84.), 25.);
+                let pos = if index == 1 {
+                    // Heart is now a camera preset, not a navigation tab.
+                    if w > h {
+                        egui::pos2(w as f32 - 60., 169.)
+                    } else {
+                        egui::pos2(w as f32 * 5. / 6., h as f32 - 194.)
+                    }
+                } else {
+                    let col = [0., 0., 1., 3., 4.][index];
+                    egui::pos2(w as f32 / 2. + (col - 2.5) * (w as f32 / 6.).min(84.), 25.)
+                };
                 input.events.push(egui::Event::PointerMoved(pos));
                 input.events.push(egui::Event::PointerButton {
                     pos,

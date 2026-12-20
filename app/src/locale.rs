@@ -258,6 +258,7 @@ fn russian(key: &str) -> &str {
         "P   Atrial depolarization\nQRS   Ventricular depolarization\nT   Ventricular repolarization\nThe trace uses a normalized amplitude." => {
             "P   Деполяризация предсердий\nQRS   Деполяризация желудочков\nT   Реполяризация желудочков\nАмплитуда сигнала нормирована."
         }
+        "Non-diagnostic" => "Не для диагностики",
         "Educational ECG approximation  ·  Non-diagnostic" => "Учебная ЭКГ  ·  Не для диагностики",
         "Exit" => "Выход",
         "Exit   [F]" => "Выход   [F]",

@@ -428,10 +428,26 @@ impl Atlas {
         );
         let chart = Rect::from_min_max(r.min + vec2(200., 17.), r.max - vec2(24., 37.));
         self.waveform(ui, chart);
+        // Anchor both sets of controls on the right so translation length
+        // and browser window width cannot push the disclaimer under a button.
+        let disclaimer = tr("Educational ECG approximation  ·  Non-diagnostic");
+        let text_width = ui
+            .painter()
+            .layout_no_wrap(
+                disclaimer.to_owned(),
+                FontId::proportional(CAPTION),
+                pal.muted,
+            )
+            .size()
+            .x;
         left(
             ui,
             chart.left_bottom() + vec2(0., 18.),
-            tr("Educational ECG approximation  ·  Non-diagnostic"),
+            if chart.width() >= text_width + 280. {
+                disclaimer
+            } else {
+                tr("Non-diagnostic")
+            },
             CAPTION,
             pal.muted,
         );
@@ -441,7 +457,7 @@ impl Atlas {
             if button(
                 ui,
                 box_at(
-                    chart.left_bottom() + vec2(230. + 34. * i as f32, 6.),
+                    chart.right_bottom() + vec2(-270. + 34. * i as f32, 6.),
                     30.,
                     23.,
                 ),

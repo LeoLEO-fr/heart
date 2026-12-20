@@ -36,8 +36,8 @@ impl Atlas {
             self.viewport(ui, all, dt, flow);
             return;
         }
-        let width = (all.width() / 7.).min(84.);
-        let x = all.center().x - width * 3.5;
+        let width = (all.width() / 6.).min(84.);
+        let x = all.center().x - width * 3.;
         for (i, (glyph, name)) in [
             ("body", MODES[0]),
             ("cells", MODES[1]),
@@ -54,7 +54,7 @@ impl Atlas {
         {
             let r = box_at(pos2(x + width * i as f32, all.top()), width, 52.);
             let active = if self.controls {
-                i == 4
+                i == 3
             } else {
                 i == if self.mode == 0 { 0 } else { 1 }
             };
