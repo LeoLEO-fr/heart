@@ -318,7 +318,8 @@ impl Atlas {
                     safe.center() - ctx.screen_rect().center(),
                 )
                 .vscroll(true)
-                .max_height(safe.height() - 56.)
+                .default_height(278.)
+                .max_height((safe.height() - 56.).max(1.))
                 .show(ctx, |ui| {
                     ui.set_width((safe.width() - 30.).min(320.));
                     ui.label(tr("Language"));

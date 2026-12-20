@@ -249,12 +249,14 @@ impl Atlas {
                 pal.accent,
             );
             let vp = self.camera.now.vp(scene);
-            if let (Some(a), Some(b)) =
-                (screen(vp, r, v(-2., 0., 0.)), screen(vp, r, v(2., 0., 0.)))
+            if let (Some(a), Some(b)) = (
+                screen(vp, scene, v(-2., 0., 0.)),
+                screen(vp, scene, v(2., 0., 0.)),
+            ) && a.distance(b) > 1.
             {
-                let delta = (b - a).normalized() * 22.;
+                let delta = (b - a).normalized() * 18.;
                 ui.painter().arrow(
-                    r.right_top() - vec2(42., 30.) - delta,
+                    r.right_top() + vec2(-42., 24.) - delta,
                     2. * delta,
                     (2., pal.accent),
                 );
