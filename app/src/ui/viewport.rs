@@ -147,10 +147,14 @@ impl Atlas {
         } else if pose.distance < 105. {
             self.detail = true
         }
+        #[cfg(target_arch = "wasm32")]
+        let realism = crate::web::detail::available(self.realism, ui.ctx(), r);
+        #[cfg(not(target_arch = "wasm32"))]
+        let realism = self.realism;
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
             r,
             Draw {
-                realism: self.realism,
+                realism,
                 micro_distance: self.sim.microscopic_distance(part),
                 frame,
                 detail: self.detail,

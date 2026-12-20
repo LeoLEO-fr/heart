@@ -31,7 +31,11 @@ impl Realism {
         let saved = preferences::load("realism");
         // Avoid decoding both full-resolution maps and dense geometry on first launch.
         if cfg!(target_arch = "wasm32") {
-            return Self::choose(&saved, false, 4);
+            // Start with the embedded textured mesh. High downloads extra geometry.
+            return Self::ALL
+                .into_iter()
+                .find(|level| level.name() == saved.trim())
+                .unwrap_or(Self::Medium);
         }
         if cfg!(target_os = "ios") && saved.is_empty() && !software {
             return Self::Medium;

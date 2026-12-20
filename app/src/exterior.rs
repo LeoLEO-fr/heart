@@ -9,7 +9,9 @@ use wgpu::*;
 mod interior;
 pub use interior::load as load_interior;
 
+#[cfg(not(target_arch = "wasm32"))]
 const CUTAWAY: &[u8] = include_bytes!("../assets/cutaway.glb");
+#[cfg(not(target_arch = "wasm32"))]
 const HEART: &[u8] = include_bytes!("../assets/human-heart.glb");
 
 // Approximate chamber/valve landmarks after registering the cutaway's interior
@@ -147,6 +149,7 @@ fn upload_texture(d: &Device, q: &Queue, pixels: &RgbaImage) -> TextureView {
     texture.create_view(&Default::default())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn heart_full() -> &'static (Mesh, [&'static [u8]; 3]) {
     HEART_FULL.get_or_init(|| {
         let (doc, bin) = parse(HEART);
@@ -154,6 +157,7 @@ fn heart_full() -> &'static (Mesh, [&'static [u8]; 3]) {
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn cutaway_full() -> &'static (Mesh, [&'static [u8]; 3]) {
     CUTAWAY_FULL.get_or_init(|| {
         let (doc, bin) = parse(CUTAWAY);
@@ -178,6 +182,7 @@ fn overview_mesh() -> &'static Mesh {
 /// Public decode entry point for the asset_decode bench (D-13 instrument).
 /// Memoized full-detail HEART parse+decode+maps; cache hits reconstruct the
 /// mesh Vecs (memcpy) instead of re-parsing. Same entry point before/after.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn decode_path() -> (Mesh, [&'static [u8]; 3]) {
     let cached = heart_full();
     (mesh_clone(&cached.0), cached.1)
@@ -212,43 +217,76 @@ pub fn load(
             std::array::from_fn(|_| blank.create_view(&Default::default())),
         );
     }
-    let (mesh, pixels): (Mesh, &[RgbaImage]) = if level == Realism::High {
-        if section {
+    #[cfg(target_arch = "wasm32")]
+    if level == Realism::High {
+        // Only the complete exterior is requested here. The fitted tissue
+        // has a separate draw and its own material.
+        let (doc, bin) = parse(&crate::web::detail::assets().heart);
+        return (decode(&doc, bin, false), web_maps(d, q, &doc, bin, false));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if level == Realism::High {
+        let (mesh, pixels) = if section {
             let cached = cutaway_full();
-            let px: &[RgbaImage] = HIGH_CUTAWAY_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
+            let px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
             (mesh_clone(&cached.0), px)
         } else {
             let cached = heart_full();
-            let px: &[RgbaImage] = HIGH_HEART_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
+            let px = HIGH_HEART_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
             (mesh_clone(&cached.0), px)
-        }
-    } else if section {
-        let px: &[RgbaImage] = CUT_MEDIUM_PIXELS.get_or_init(|| {
-            [
-                decode_jpeg(include_bytes!("../assets/cut-color.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/cut-normal.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/cut-surface.jpg").as_slice()),
-            ]
-        });
-        (mesh_clone(cutaway_medium_mesh()), px)
+        };
+        return (mesh, pixels.each_ref().map(|p| upload_texture(d, q, p)));
+    }
+    let (mesh, pixels) = if section {
+        (mesh_clone(cutaway_medium_mesh()), medium_pixels(true))
     } else {
-        let px: &[RgbaImage] = OVERVIEW_PIXELS.get_or_init(|| {
-            [
-                decode_jpeg(include_bytes!("../assets/color.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/normal.jpg").as_slice()),
-                decode_jpeg(include_bytes!("../assets/surface.jpg").as_slice()),
-            ]
-        });
-        (mesh_clone(overview_mesh()), px)
+        (mesh_clone(overview_mesh()), medium_pixels(false))
     };
-    let textures: [TextureView; 3] = std::array::from_fn(|i| upload_texture(d, q, &pixels[i]));
     debug!(
         realism = level.name(),
         section,
         retained_bytes = retained_bytes(),
         "exterior assets loaded"
     );
-    (mesh, textures)
+    (mesh, pixels.each_ref().map(|p| upload_texture(d, q, p)))
+}
+
+// Upload one map at a time instead of retaining 192 MiB of decoded pixels
+// per surface in the WASM heap. WebGL 2 only guarantees 2K textures.
+#[cfg(target_arch = "wasm32")]
+fn web_maps(
+    d: &Device,
+    q: &Queue,
+    doc: &gltf::Document,
+    bin: &'static [u8],
+    section: bool,
+) -> [TextureView; 3] {
+    if d.limits().max_texture_dimension_2d < 4096 {
+        return medium_pixels(section)
+            .each_ref()
+            .map(|p| upload_texture(d, q, p));
+    }
+    maps(doc, bin).map(|jpg| upload_texture(d, q, &decode_jpeg(jpg)))
+}
+
+fn medium_pixels(section: bool) -> &'static [RgbaImage; 3] {
+    if section {
+        CUT_MEDIUM_PIXELS.get_or_init(|| {
+            [
+                decode_jpeg(include_bytes!("../assets/cut-color.jpg")),
+                decode_jpeg(include_bytes!("../assets/cut-normal.jpg")),
+                decode_jpeg(include_bytes!("../assets/cut-surface.jpg")),
+            ]
+        })
+    } else {
+        OVERVIEW_PIXELS.get_or_init(|| {
+            [
+                decode_jpeg(include_bytes!("../assets/color.jpg")),
+                decode_jpeg(include_bytes!("../assets/normal.jpg")),
+                decode_jpeg(include_bytes!("../assets/surface.jpg")),
+            ]
+        })
+    }
 }
 
 #[test]

@@ -3,6 +3,8 @@ use crate::{locale, preferences, theme, ui::Atlas};
 use eframe::egui_wgpu;
 use wasm_bindgen::prelude::*;
 
+pub(crate) mod detail;
+
 #[wasm_bindgen]
 pub async fn start(canvas: web_sys::HtmlCanvasElement) -> Result<(), JsValue> {
     locale::init(locale::Language::from_code(&preferences::load("language")));

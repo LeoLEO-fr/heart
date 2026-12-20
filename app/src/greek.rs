@@ -1,5 +1,8 @@
 pub(super) fn translate(key: &str) -> &str {
     match key {
+        "Loading detailed anatomy…" => "Φόρτωση λεπτομερούς μοντέλου…",
+        "Model unavailable. Using Medium." => "Μοντέλο μη διαθέσιμο. Μεσαία ποιότητα.",
+        "Retry" => "Επανάληψη",
         "Settings" => "Ρυθμίσεις",
         "Language" => "Γλώσσα",
         "Theme" => "Θέμα",

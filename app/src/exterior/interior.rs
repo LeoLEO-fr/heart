@@ -2,6 +2,7 @@
 //! The derivative GLBs are already in atlas cm, unlike the two source assets.
 use super::*;
 
+#[cfg(not(target_arch = "wasm32"))]
 const FULL: &[u8] = include_bytes!("../../assets/interior.glb");
 const MEDIUM: &[u8] = include_bytes!("../../assets/interior-medium.glb");
 static FULL_MESH: OnceLock<Mesh> = OnceLock::new();
@@ -42,6 +43,13 @@ fn decode(bytes: &'static [u8]) -> Mesh {
 pub fn load(d: &Device, q: &Queue, level: crate::realism::Realism) -> (Mesh, [TextureView; 3]) {
     use crate::realism::Realism;
     let (mesh, pixels) = match level {
+        #[cfg(target_arch = "wasm32")]
+        Realism::High => {
+            let source = &crate::web::detail::assets().interior;
+            let (doc, bin) = parse(source);
+            return (decode(source), web_maps(d, q, &doc, bin, true));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         Realism::High => (
             FULL_MESH.get_or_init(|| decode(FULL)),
             HIGH_CUTAWAY_PIXELS.get_or_init(|| {
@@ -51,13 +59,7 @@ pub fn load(d: &Device, q: &Queue, level: crate::realism::Realism) -> (Mesh, [Te
         ),
         Realism::Medium => (
             MEDIUM_MESH.get_or_init(|| decode(MEDIUM)),
-            CUT_MEDIUM_PIXELS.get_or_init(|| {
-                [
-                    decode_jpeg(include_bytes!("../../assets/cut-color.jpg")),
-                    decode_jpeg(include_bytes!("../../assets/cut-normal.jpg")),
-                    decode_jpeg(include_bytes!("../../assets/cut-surface.jpg")),
-                ]
-            }),
+            medium_pixels(true),
         ),
         Realism::Low => unreachable!("Low uses the procedural heart interior"),
     };

@@ -2123,6 +2123,7 @@ dependencies = [
  "glam",
  "gltf",
  "image",
+ "js-sys",
  "objc2-ui-kit",
  "png 0.17.16",
  "pollster",

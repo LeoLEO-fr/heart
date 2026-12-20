@@ -64,6 +64,9 @@ pub fn tr(key: &str) -> &str {
 
 fn russian(key: &str) -> &str {
     match key {
+        "Loading detailed anatomy…" => "Загрузка детальной модели…",
+        "Model unavailable. Using Medium." => "Модель недоступна. Среднее качество.",
+        "Retry" => "Повторить",
         "Settings" => "Настройки",
         "Language" => "Язык",
         "Theme" => "Тема",
