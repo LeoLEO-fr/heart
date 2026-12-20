@@ -1,6 +1,13 @@
+// The browser uses the cdylib entry in web.rs. Keep workspace checks portable.
+#[cfg(target_arch = "wasm32")]
+fn main() {}
+
+#[cfg(not(target_arch = "wasm32"))]
 use eframe::{egui, egui_wgpu};
+#[cfg(not(target_arch = "wasm32"))]
 use pulse_atlas::{config::AppConfig, locale, theme, ui::Atlas};
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
     let config = AppConfig::from_desktop();
     locale::init(config.language);

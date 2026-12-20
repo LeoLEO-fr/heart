@@ -8,8 +8,9 @@ use crate::{
 use anatomy::{self as an, Id, Kind, v};
 use eframe::{egui::*, egui_wgpu};
 use simulation::{Cell, Sim, blood::Blood};
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 use tracing::{debug, info, warn};
+use web_time::Instant;
 mod directory;
 mod mobile;
 mod panels;

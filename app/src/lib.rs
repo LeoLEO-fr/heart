@@ -1,8 +1,8 @@
-//! Shared library for the desktop binary (`pulse-atlas`) and the Android
-//! cdylib (`libpulse_atlas.so`). The whole module tree lives here so both
-//! targets compile the same code; the desktop entry stays in `main.rs`, and
-//! the Android entry (`android_main`) is added below under
-//! `#[cfg(target_os = "android")]`.
+//! Shared simulator for native windows, Android NativeActivity and WebGL 2.
+//! The browser builds the cdylib with wasm-bindgen, without desktop startup.
+
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 pub mod camera;
 pub mod config;
@@ -24,7 +24,7 @@ mod capture;
 ///
 /// Desktop logs to stderr via `tracing_subscriber::fmt`; Android logs to logcat
 /// via the `tracing-android` layer (same EnvFilter semantics).
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 pub fn init_logging(verbose: bool) {
     use tracing_subscriber::EnvFilter;
     let default = if verbose {

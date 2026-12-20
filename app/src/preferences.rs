@@ -1,8 +1,8 @@
 use std::io;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 use std::{env, fs, path::PathBuf};
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 fn directory() -> io::Result<PathBuf> {
     if cfg!(test) {
         return Ok(env::temp_dir().join(format!("pulse-atlas-test-{}", std::process::id())));
@@ -22,8 +22,22 @@ fn directory() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other("Missing config directory"))
 }
 
+#[cfg(target_arch = "wasm32")]
+fn storage() -> io::Result<web_sys::Storage> {
+    web_sys::window()
+        .and_then(|window| window.local_storage().ok().flatten())
+        .ok_or_else(|| io::Error::other("Browser storage unavailable"))
+}
+
 pub fn load(key: &str) -> String {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        storage()
+            .ok()
+            .and_then(|s| s.get_item(&format!("pulse-atlas.{key}")).ok().flatten())
+            .unwrap_or_default()
+    }
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
     {
         directory()
             .and_then(|dir| fs::read_to_string(dir.join(key)))
@@ -39,7 +53,13 @@ pub fn load(key: &str) -> String {
 }
 
 pub fn save(key: &str, value: &str) -> io::Result<()> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_arch = "wasm32")]
+    {
+        storage()?
+            .set_item(&format!("pulse-atlas.{key}"), value)
+            .map_err(|_| io::Error::other("Browser storage write failed"))
+    }
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
     {
         let dir = directory()?;
         fs::create_dir_all(&dir)?;

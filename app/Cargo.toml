@@ -17,10 +17,20 @@ glam.workspace = true
 bytemuck.workspace = true
 wgpu = {version="24", default-features=false, features=["wgsl"]}
 tracing.workspace = true
+web-time = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tracing-subscriber.workspace = true
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+eframe = {version="0.31", default-features=false, features=["wgpu","default_fonts"]}
+wgpu = {version="24", default-features=false, features=["webgl"]}
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = {version="0.3", features=["HtmlCanvasElement", "Storage", "Window"]}
+
 # Desktop windowing backends — unchanged from the pre-Android baseline.
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_arch = "wasm32")))'.dependencies]
 eframe = {version="0.31", default-features=false, features=["wgpu","default_fonts","x11","wayland"]}
 
 # Android: NativeActivity backend, glue entry types (winit re-export of

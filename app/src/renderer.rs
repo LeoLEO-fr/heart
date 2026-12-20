@@ -99,7 +99,8 @@ fn pipeline(
             bias: Default::default(),
         }),
         multisample: MultisampleState {
-            count: 4,
+            // eframe's web painter always has a single-sample depth attachment.
+            count: if cfg!(target_arch = "wasm32") { 1 } else { 4 },
             ..Default::default()
         },
         fragment: Some(FragmentState {

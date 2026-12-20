@@ -30,6 +30,9 @@ impl Realism {
     pub fn load(software: bool) -> Self {
         let saved = preferences::load("realism");
         // Avoid decoding both full-resolution maps and dense geometry on first launch.
+        if cfg!(target_arch = "wasm32") {
+            return Self::choose(&saved, false, 4);
+        }
         if cfg!(target_os = "ios") && saved.is_empty() && !software {
             return Self::Medium;
         }
