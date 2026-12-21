@@ -49,19 +49,19 @@ Click the sliders button immediately to the left of Pause, then choose **Languag
 | Level | Heart in close views | Blood vessels |
 | --- | --- | --- |
 | Low · Низкий | Original procedural heart, no Grab3D decoding | Original network |
-| Medium · Средний | 56,000 triangles and 1K maps | Original network |
-| High · Высокий | 800,000 triangles and 4K maps | Detailed arteries, veins and capillaries with textured walls and arterial pulsation |
+| Medium · Средний | 56,000 exterior and 111,999 section triangles, 1K maps | Original network |
+| High · Высокий | 800,000 exterior and 799,999 section triangles, 4K maps | Detailed arteries, veins and capillaries with textured walls and arterial pulsation |
 
 ![Low, Medium and High from left to right](docs/Realism.jpg)
 
-In the browser, Medium is the default and High loads extra assets on demand. On desktop, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language`, `theme` and `realism`. Delete `realism` to restore automatic quality selection. All levels use the same circulation paths, chamber interiors, valves and microscopy.
+In the browser, Medium is the default and High loads extra assets on demand. On desktop, CPU rendering or up to two available CPU threads selects Low. Three or four threads select Medium. Other machines start on High. This is a heuristic. Your selection overrides it. Preferences are stored in `~/Library/Application Support/pulse-atlas/` on macOS and `$XDG_CONFIG_HOME/pulse-atlas/` (normally `~/.config/pulse-atlas/`) on Linux. The files are `language`, `theme` and `realism`. Delete `realism` to restore automatic quality selection. All levels share the circulation paths, cardiac timing and microscopy.
 
 ## Explore
 
 1. **Anatomy** opens on the thorax in anterior view. The patient's right is on the viewer's left. Choose Full body, Thorax, or Heart, or drag to orbit, right/middle-drag to pan and scroll to zoom. The target button recenters. The callout button hides labels.
 2. Click a vessel, organ or label to inspect it. Double-click to focus. Open the selected name under **Anatomy** to search the complete list. Try `left radial`, `LAD` or `vena portae`. Use **Blood enters from** and **Blood flows to** to step along the connections. The side panel scrolls on short displays.
 3. **Systemic** or **Pulmonary** emphasizes a circuit. **Isolate** hides the other circuit. **Combined** restores both. **Follow flow** starts a tracer in the selected vessel and tracks it through both loops. Drag to stop following.
-4. **Heart section** exposes the chambers, moving valves and support cords. Select a label, slow time, and compare valve motion with the ECG. Try the Cells toggle for a clearer view of the chamber lining.
+4. Choose **Heart** and then **Heart section** in the same position. Select a chamber or valve and press **Focus** for a close-up. Choose **Heart section** again to recenter or **Heart** to return to the intact exterior. Turn off **Cells** for a clearer view of the lining and supporting cords. Slow time to compare valve motion with the ECG.
 5. Select a vessel and choose **Microscopy**. The cutaway uses its oxygen state, velocity profile, and diameter multiplier. The arrow shows the projected downstream direction. Try Alveolar capillaries and Tissue capillaries to compare oxygen gain and loss. Locate vessel returns to the anatomical location.
 6. **More** reveals linked controls and reference pressures. Adjusting cardiac output changes stroke volume at the current heart rate. Adjusting velocity changes vessel caliber. The circular arrow resets physiology and particles. Space pauses or resumes. F toggles presentation mode and Escape exits presentation or tracking.
 7. Choose 3, 5 or 8 seconds of ECG history. Hover over the chart for wave definitions. ECG amplitude is normalized.
@@ -87,7 +87,7 @@ Run `cargo run --release --locked -p simulation --example performance` to measur
 
 ## Grab3D heart
 
-On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section / Τομή καρδιάς) uses the dedicated [Grab3D Human Heart Cutaway](https://grab3d.com/models/anatomy/human-heart-cutaway/) at Medium and High. Low retains the original procedural cutaway. Switching between anatomy and the cutaway can briefly pause drawing while the selected mesh and textures load.
+On High, choose **Анатомия → Сердце** (Anatomy → Heart) for the textured 800,000-triangle [Grab3D exterior](app/assets/README.md). The shader animates the surface in sync with the simulation. The full-body view uses a reduced mesh. **Разрез сердца** (Heart section / Τομή καρδιάς) uses a [registered derivative](app/assets/README.md) of the Grab3D Human Heart Cutaway with deeper chambers, contact shadows and tissue-specific valve motion on Medium and High. Low retains the original procedural cutaway. Switching between anatomy and the cutaway can briefly pause drawing while the selected mesh and textures load.
 
 ![High realism Grab3D cutaway](docs/HeartSection.jpg)
 

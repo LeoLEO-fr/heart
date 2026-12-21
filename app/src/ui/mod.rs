@@ -215,7 +215,7 @@ impl Atlas {
     }
     fn home(mode: usize) -> Pose {
         match mode {
-            1 => Pose::front(v(0.6, 0.6, 0.), 29.),
+            1 => Pose::front(v(0.6, 0., 0.), 25.),
             2 => Pose::front(v(0., 0., 0.), 12.),
             _ => Pose::front(v(0., 0.8, 0.), 62.),
         }
@@ -248,6 +248,25 @@ impl Atlas {
         self.circuit = 0;
         self.isolate = false;
     }
+    // Keep the home view opaque. After a user explicitly focuses the heart,
+    // offer a separate dissection view in the same slot on wide and narrow screens.
+    fn section_available(&self) -> bool {
+        self.mode == 0 && self.selected < 8 && !self.following && self.camera.goal.distance <= 29.1
+    }
+    fn select_preset(&mut self, index: usize, desktop: bool) {
+        if index == 2 && self.section_available() {
+            self.switch(1);
+            return;
+        }
+        self.following = false;
+        if index == 2 {
+            if desktop {
+                self.realism = Realism::High;
+            }
+            self.selected = an::LV;
+        }
+        self.camera.goal = preset_goal(VIEW_PRESETS[index].1);
+    }
     fn imported_section(&self) -> bool {
         self.mode == 1 && self.realism != Realism::Low
     }
@@ -275,7 +294,9 @@ impl Atlas {
         if p.vessel() && (self.imported_section() || p.radius < 0.52 || p.center.length() > 14.) {
             self.mode = 0
         }
-        let dist = if id < 8 {
+        let dist = if self.imported_section() && id < 8 {
+            if id < 4 { 8. } else { 5.8 }
+        } else if id < 8 {
             18.
         } else if p.kind == Kind::Lung {
             44.

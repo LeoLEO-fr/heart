@@ -332,7 +332,13 @@ impl Atlas {
                     tr("Locate vessel")
                 } else if micro {
                     tr("Microscopy")
-                } else if selected < 8 || part.kind == Kind::Transit {
+                } else if selected < 8 {
+                    if self.mode == 1 {
+                        tr("Anatomy")
+                    } else {
+                        tr("Heart section")
+                    }
+                } else if part.kind == Kind::Transit {
                     tr("Focus")
                 } else {
                     tr("Lung vessels")
@@ -344,7 +350,13 @@ impl Atlas {
                     self.focus(selected)
                 } else if micro {
                     self.switch(2)
-                } else if selected < 8 || part.kind == Kind::Transit {
+                } else if selected < 8 {
+                    if self.mode == 1 {
+                        self.section_action(0);
+                    } else {
+                        self.switch(1);
+                    }
+                } else if part.kind == Kind::Transit {
                     self.focus(selected)
                 } else {
                     self.focus(selected);

@@ -186,7 +186,7 @@ fn capture() {
                 && !joints
                 && phone.is_none()
                 && ((matches!(index, 0..=5 | 8 | 9) && matches!(n, 1 | 2))
-                    || (matches!(index, 3 | 5) && (n == 5 || n == 6))
+                    || (matches!(index, 1 | 3 | 5) && (n == 5 || n == 6))
                     || (index == 4 && matches!(n, 5..=12)))
             {
                 // Floating-card layout: nav card inset by margin m, segmented
@@ -197,8 +197,9 @@ fn capture() {
                 let side_left = w as f32 - m - side_w;
                 let preset_y = h as f32 - mon_h - 57.; // viewport preset centre
                 let slider_x = side_left + 22. + (side_w - 44.) * 0.6; // hr slider
-                let pos = if index == 9 {
-                    egui::pos2(430., 41.) // Heart section mode tab
+                let pos = if index == 1 || index == 9 {
+                    // Heart changes to Heart section after the first click.
+                    egui::pos2(224., preset_y)
                 } else if index == 8 {
                     egui::pos2(w as f32 - 252., 41.) // settings glyph
                 } else if index == 4 && n > 3 {
@@ -214,7 +215,7 @@ fn capture() {
                     egui::pos2(60., preset_y) // Full body preset
                 } else {
                     // Segmented mode tabs at fixed x within the nav card.
-                    let tab_x = [288., 430., 587., 288., 288., 288.][index];
+                    let tab_x = if index == 2 { 430. } else { 288. };
                     egui::pos2(tab_x, 41.)
                 };
                 input.events.push(egui::Event::PointerMoved(pos));

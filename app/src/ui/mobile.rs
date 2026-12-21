@@ -56,7 +56,7 @@ impl Atlas {
             let active = if self.controls {
                 i == 3
             } else {
-                i == if self.mode == 0 { 0 } else { 1 }
+                i == usize::from(self.mode == 2)
             };
             let res = hit(ui, r, ("mobile", i)).on_hover_text(tr(name));
             let cell = r.shrink(4.);
@@ -167,7 +167,7 @@ impl Atlas {
         if narrow && content.height() >= 390. {
             // Reserve room for the toolbars instead of masking the apex or arch.
             scene.min.y += 48.;
-            scene.max.y -= if self.mode == 0 { 96. } else { 50. };
+            scene.max.y -= if self.mode != 2 { 96. } else { 50. };
         }
         self.viewport(ui, scene, dt, flow);
         if narrow {
@@ -307,7 +307,7 @@ impl Atlas {
                 ui.painter().circle_stroke(pt, 7., (1.5, pal.accent));
             }
         }
-        if self.mode == 0 {
+        if self.mode != 2 {
             for (i, (key, d)) in VIEW_PRESETS.into_iter().enumerate() {
                 let rect = if short {
                     box_at(r.right_top() + vec2(-114., 4. + 46. * i as f32), 110., 42.)
@@ -318,14 +318,22 @@ impl Atlas {
                         42.,
                     )
                 };
-                if button(
-                    ui,
-                    rect,
-                    tr(key),
-                    preset_active(self.camera.goal.distance, d),
-                ) {
-                    self.following = false;
-                    self.camera.goal = preset_goal(d);
+                if self.mode == 1 {
+                    if button(ui, rect, tr(["Heart", "Heart section", "Focus"][i]), i == 1) {
+                        self.section_action(i);
+                        break;
+                    }
+                } else {
+                    let section = i == 2 && self.section_available();
+                    if button(
+                        ui,
+                        rect,
+                        tr(if section { "Heart section" } else { key }),
+                        !section && preset_active(self.camera.goal.distance, d),
+                    ) {
+                        self.select_preset(i, false);
+                        break;
+                    }
                 }
             }
         }

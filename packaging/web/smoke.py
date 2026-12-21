@@ -19,7 +19,7 @@ RECIPE = json.loads((Path(__file__).resolve().parents[2] / "app/assets/interior.
 OBSERVE = """
 const gl = WebGL2RenderingContext.prototype;
 const draw = gl.drawElementsInstanced;
-window.stats = {frames: 0, micro: false, high: false, interior: false};
+window.stats = {frames: 0, micro: false, high: false, interior: false, sections: 0};
 gl.drawElementsInstanced = function(mode, count, type, offset, instances) {
     const result = draw.apply(this, arguments);
     if (instances > 1) {
@@ -28,6 +28,7 @@ gl.drawElementsInstanced = function(mode, count, type, offset, instances) {
     }
     if (count === 800000 * 3) stats.high = true;
     if (count === recipe.closed_triangles.interior * 3) stats.interior = true;
+    if (count === recipe.triangles.interior * 3) stats.sections++;
     return result;
 };
 """
@@ -108,13 +109,34 @@ def exercise(browser, url, target):
     page.mouse.move(475, 352)
     page.mouse.wheel(0, -900)
     page.wait_for_function("stats.interior")
+    # Open the separate study from the focused Heart preset. Exercise both
+    # directions without downloading or initializing the High pair twice.
+    page.mouse.click(224, 613)
+    page.wait_for_function("stats.sections >= 3")
+    frames(8)
+    study = capture("section")
+    assert changed(start, study, anatomy) > 10000
+    page.mouse.click(283, 613)
+    frames(8)
+    assert changed(study, capture("section-focus"), anatomy) > 10000
+    page.mouse.click(70, 613)
+    frames(3)
+    count = page.evaluate("stats.sections")
+    frames()
+    assert page.evaluate("stats.sections") == count
+    assert len(downloads) == 2, downloads
     page.set_viewport_size({"width": 390, "height": 820})
     page.wait_for_function("document.getElementById('atlas').width === 390")
     frames()
     capture("portrait")
+    page.mouse.click(326, 626)
+    page.wait_for_function("previous => stats.sections >= previous + 3", arg=count)
+    frames(5)
+    capture("portrait-section")
+    assert len(downloads) == 2, downloads
     assert not errors, errors
     assert page.locator("main").is_hidden()
-    print("WebGL 2 verified animation, ECG, pause, orbit, microscopy, High, interior and resize.")
+    print("WebGL 2 verified animation, ECG, pause, orbit, microscopy, High, interior, section, focus and resize.")
     page.close()
 
 

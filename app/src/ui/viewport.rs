@@ -347,20 +347,30 @@ impl Atlas {
             let mut x = 23.;
             if self.mode == 0 {
                 for (i, (s, d)) in VIEW_PRESETS.into_iter().enumerate() {
-                    let w = [80., 72., 66.][i];
+                    let section = i == 2 && self.section_available();
+                    let w = if section { 118. } else { [80., 72., 66.][i] };
                     if button(
                         ui,
                         box_at(r.left_bottom() + vec2(x, -50.), w, 30.),
-                        tr(s),
-                        preset_active(self.camera.goal.distance, d),
+                        tr(if section { "Heart section" } else { s }),
+                        !section && preset_active(self.camera.goal.distance, d),
                     ) {
-                        self.following = false;
-                        if (d - 29.).abs() < 0.1 {
-                            // Open the source 800,000-face heart model.
-                            self.realism = Realism::High;
-                            self.selected = an::LV;
-                        }
-                        self.camera.goal = preset_goal(d);
+                        self.select_preset(i, true);
+                    }
+                    x += w + 5.;
+                }
+            } else if self.mode == 1 {
+                for (i, (name, w)) in [("Heart", 72.), ("Heart section", 118.), ("Focus", 84.)]
+                    .into_iter()
+                    .enumerate()
+                {
+                    if button(
+                        ui,
+                        box_at(r.left_bottom() + vec2(x, -50.), w, 30.),
+                        tr(name),
+                        i == 1,
+                    ) {
+                        self.section_action(i);
                     }
                     x += w + 5.;
                 }
@@ -393,7 +403,7 @@ impl Atlas {
                 ui.painter().circle_filled(p, 4., c);
                 left(ui, p + vec2(11., 0.), s, BODY, pal.text);
             }
-            if r.width() > 940. && self.mode == 0 {
+            if r.width() > 980. && self.mode == 0 {
                 tile(
                     ui,
                     Rect::from_center_size(r.center_bottom() - vec2(0., 34.), vec2(322., 28.)),
@@ -409,6 +419,16 @@ impl Atlas {
                 );
             }
         });
+    }
+    pub(super) fn section_action(&mut self, index: usize) {
+        match index {
+            0 => {
+                self.switch(0);
+                self.camera.goal = preset_goal(29.);
+            }
+            1 => self.camera.goal = Self::home(1),
+            _ => self.focus(self.selected),
+        }
     }
     fn annotations(&mut self, ui: &Ui, r: Rect) {
         let pal = palette();
