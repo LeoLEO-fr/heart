@@ -525,7 +525,7 @@ impl Atlas {
         };
         self.presentation = true;
         self.references = false;
-        self.cells = false;
+        self.cells = name == "composite-section-flow";
         self.labels = false;
     }
 

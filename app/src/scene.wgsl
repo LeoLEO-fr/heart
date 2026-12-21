@@ -138,8 +138,15 @@ fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
             center=mix(ventricle,inlet,clamp((pos.y-low)/(mid-low),0.,1.));
             if pos.y>mid { center=mix(inlet,atrium,clamp((pos.y-mid)/(top-mid),0.,1.)); }
         }
-        p=cardiac_position(center,vec3f(.6,.25,.35),contraction(center))
-            +vec3f(0.,0.,.22)+(p-pos.xyz)*.77;
+        // Particles waiting at a closed gate share a position. Grow the
+        // tracer as it leaves the gate so the queue cannot cover the cusps.
+        // Cap its apparent radius on close inspection and preserve the spread.
+        let travel=select(pos.y-low,top-pos.y,data.w==2.);
+        let origin=cardiac_position(center,vec3f(.6,.25,.35),contraction(center))
+            +vec3f(0.,0.,.22)+offset3*pos.w*2.15;
+        let depth=max(0.,(frame.vp*vec4f(origin,1.)).w);
+        let radius=min(.056,.0048*depth)*smoothstep(.01,.38,travel);
+        p=origin+i.p.xyz*radius;
     }
     var clip=frame.vp*vec4f(p,1.);
     let thin=index!=0u && pos.w>.13 && hash(vec2f(k0,9.))<.64;
@@ -259,6 +266,11 @@ fn visible_wall(i:Out,front:bool)->bool {
         if !front{discard;}
         return vec4f(.32,.68,.86,.018+.23*rim*rim);
     }else if mat==7.{
+        if frame.options.y>0. {
+            // Keep the educational red/blue distinction against wet muscle.
+            let tint=mix(base,vec3f(1.),.14);
+            return vec4f(tint*(.74+.26*max(ndl,0.))+.16*spec,1.);
+        }
         if frame.view.x!=2. {
             base=mix(base,vec3f(1.),.56);
             return vec4f(base+.15,1.);

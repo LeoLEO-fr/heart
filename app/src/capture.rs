@@ -111,6 +111,7 @@ fn capture() {
             "composite-inside-shell",
             "composite-inside",
             "composite-section-high",
+            "composite-section-flow",
             "composite-section-mitral",
             "composite-section-tricuspid",
             "composite-systole",
@@ -311,7 +312,10 @@ fn capture() {
                 shell_pixels = pixels.to_vec();
             } else if matches!(
                 *name,
-                "composite-near" | "composite-inside" | "composite-systole"
+                "composite-near"
+                    | "composite-inside"
+                    | "composite-section-flow"
+                    | "composite-systole"
             ) {
                 // Compare the same camera with the internal layer enabled and
                 // disabled. Also check that contraction visibly changes the section.
@@ -327,7 +331,13 @@ fn capture() {
                             .any(|(&a, &b)| a.abs_diff(b) > 20)
                     })
                     .count();
-                if *name == "composite-near" {
+                if *name == "composite-section-flow" {
+                    // Show active transit while leaving the chamber lining visible.
+                    assert!(
+                        (10..(w * h / 50) as usize).contains(&changed),
+                        "missing or excessive section tracers ({changed} pixels)"
+                    );
+                } else if *name == "composite-near" {
                     assert!(
                         changed < (w * h / 10000) as usize,
                         "exposed tissue on the intact heart ({changed} pixels)"
