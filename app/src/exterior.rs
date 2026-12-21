@@ -9,7 +9,7 @@ use wgpu::*;
 mod interior;
 pub use interior::load as load_interior;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(test)]
 const CUTAWAY: &[u8] = include_bytes!("../assets/cutaway.glb");
 #[cfg(not(target_arch = "wasm32"))]
 const HEART: &[u8] = include_bytes!("../assets/human-heart.glb");
@@ -19,14 +19,14 @@ const HEART: &[u8] = include_bytes!("../assets/human-heart.glb");
 // Same order as RA, RV, LA, LV, tricuspid, mitral, pulmonary, aortic in anatomy.
 // xyz in atlas cm, w is the picking radius.
 pub const LANDMARKS: [[f32; 4]; 8] = [
-    [-2.05, 0.718, 1.322, 1.3],
-    [-1.45, -2.936, 1.97, 1.39],
-    [2.85, 0.718, 1.394, 1.22],
-    [2.3, -2.936, 2.078, 1.43],
-    [-1.95, -0.92, 1.7756, 0.67],
-    [2.52, -0.542, 2.1356, 0.71],
-    [1.05, 1.1296, 1.8476, 0.6],
-    [-0.31, 2.482, 1.6604, 0.6],
+    [-1.79, 0.376, 1.25834, 1.32],
+    [-1.008, -2.984, 1.32868, 1.42],
+    [2.9572, 0.712, 1.24776, 1.19],
+    [2.81, -2.69, 1.48139, 1.35],
+    [-1.4312, -1.1108, 1.08849, 1.04],
+    [3.0032, -0.6824, 1.52415, 1.02],
+    [1.0344, 1.0396, 1.6738, 0.68],
+    [-0.1432, 2.3332, 1.77332, 0.61],
 ];
 
 fn vertex(xyz: [f32; 3], normal: [f32; 3], uv: [f32; 2], section: bool) -> Vertex {
@@ -99,8 +99,6 @@ fn maps(doc: &gltf::Document, bin: &'static [u8]) -> [&'static [u8]; 3] {
 // not Clone; cache hits reconstruct the two Vecs (Copy-element memcpy). GPU
 // upload (q.write_texture) stays per-call — caching covers PARSE/DECODE work.
 static HEART_FULL: OnceLock<(Mesh, [&'static [u8]; 3])> = OnceLock::new();
-static CUTAWAY_FULL: OnceLock<(Mesh, [&'static [u8]; 3])> = OnceLock::new();
-static CUTAWAY_MEDIUM: OnceLock<Mesh> = OnceLock::new();
 static OVERVIEW_MESH: OnceLock<Mesh> = OnceLock::new();
 static HIGH_HEART_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
 static HIGH_CUTAWAY_PIXELS: OnceLock<[RgbaImage; 3]> = OnceLock::new();
@@ -157,21 +155,6 @@ fn heart_full() -> &'static (Mesh, [&'static [u8]; 3]) {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn cutaway_full() -> &'static (Mesh, [&'static [u8]; 3]) {
-    CUTAWAY_FULL.get_or_init(|| {
-        let (doc, bin) = parse(CUTAWAY);
-        (decode(&doc, bin, true), maps(&doc, bin))
-    })
-}
-
-fn cutaway_medium_mesh() -> &'static Mesh {
-    CUTAWAY_MEDIUM.get_or_init(|| {
-        let (doc, bin) = parse(include_bytes!("../assets/cutaway-medium.glb"));
-        decode(&doc, bin, true)
-    })
-}
-
 fn overview_mesh() -> &'static Mesh {
     OVERVIEW_MESH.get_or_init(|| {
         let (doc, bin) = parse(include_bytes!("../assets/overview.glb"));
@@ -193,7 +176,6 @@ pub fn load(
     q: &Queue,
     a: &anatomy::Atlas,
     level: crate::realism::Realism,
-    section: bool,
 ) -> (Mesh, [TextureView; 3]) {
     use crate::realism::Realism;
     if level == Realism::Low {
@@ -226,25 +208,16 @@ pub fn load(
     }
     #[cfg(not(target_arch = "wasm32"))]
     if level == Realism::High {
-        let (mesh, pixels) = if section {
-            let cached = cutaway_full();
-            let px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
-            (mesh_clone(&cached.0), px)
-        } else {
-            let cached = heart_full();
-            let px = HIGH_HEART_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
-            (mesh_clone(&cached.0), px)
-        };
-        return (mesh, pixels.each_ref().map(|p| upload_texture(d, q, p)));
+        let cached = heart_full();
+        let pixels = HIGH_HEART_PIXELS.get_or_init(|| cached.1.map(decode_jpeg));
+        return (
+            mesh_clone(&cached.0),
+            pixels.each_ref().map(|p| upload_texture(d, q, p)),
+        );
     }
-    let (mesh, pixels) = if section {
-        (mesh_clone(cutaway_medium_mesh()), medium_pixels(true))
-    } else {
-        (mesh_clone(overview_mesh()), medium_pixels(false))
-    };
+    let (mesh, pixels) = (mesh_clone(overview_mesh()), medium_pixels(false));
     debug!(
         realism = level.name(),
-        section,
         retained_bytes = retained_bytes(),
         "exterior assets loaded"
     );
@@ -345,12 +318,6 @@ pub fn retained_bytes() -> usize {
     if let Some((mesh, _)) = HEART_FULL.get() {
         bytes += mesh_bytes(mesh);
     }
-    if let Some((mesh, _)) = CUTAWAY_FULL.get() {
-        bytes += mesh_bytes(mesh);
-    }
-    if let Some(mesh) = CUTAWAY_MEDIUM.get() {
-        bytes += mesh_bytes(mesh);
-    }
     if let Some(mesh) = OVERVIEW_MESH.get() {
         bytes += mesh_bytes(mesh);
     }
@@ -382,12 +349,9 @@ fn retained_bytes_tracks_populated_slots() {
     let cached = HEART_FULL.get().unwrap();
     let heart_bytes = mesh_bytes(&cached.0);
     assert_eq!(retained_bytes(), heart_bytes);
-    // Coexistence evidence: OnceLock never evicts, so populating the cutaway
-    // slot ADDS to the retained total — both High variants coexist once
-    // Heart section is visited. Measures the cutaway mesh + pixel slots.
-    let cut = cutaway_full();
-    let cut_mesh = mesh_bytes(&cut.0);
-    let px = HIGH_CUTAWAY_PIXELS.get_or_init(|| cut.1.map(decode_jpeg));
+    let cut_mesh = interior::cache_full_for_test();
+    let (doc, bin) = parse(interior::FULL);
+    let px = HIGH_CUTAWAY_PIXELS.get_or_init(|| maps(&doc, bin).map(decode_jpeg));
     let px_bytes = px.iter().map(pixel_bytes).sum::<usize>();
     assert_eq!(retained_bytes(), heart_bytes + cut_mesh + px_bytes);
     assert_eq!(px_bytes, 3 * 4096 * 4096 * 4); // 3 × 4096² RGBA = 192 MiB

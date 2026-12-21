@@ -31,30 +31,48 @@ struct Out {
 fn visible(c:f32)->bool{return frame.view.w<.5 || c==frame.view.z || c==0.;}
 fn imported(mat:f32)->bool{return mat==12. || mat==16.;}
 fn vessel(mat:f32)->bool{return mat>=13. && mat<=15.;}
+// A common displacement field keeps the chamber landmarks, gated tracers,
+// section and closed heart in the same cardiac phase.
+fn contraction(p:vec3f)->vec2f {
+    let vent=1.-smoothstep(-1.8,1.3,p.y);
+    let weight=1.-smoothstep(0.,3.8,p.y);
+    let shortening=weight*mix(frame.beat.x,frame.beat.y,vent);
+    return vec2f(shortening,shortening*vent*.55);
+}
+fn twist_axis(p:vec3f,angle:f32)->vec3f {
+    let radial=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xz;
+    return vec3f(radial.x,p.y,radial.y);
+}
+fn strain(motion:vec2f)->vec3f {
+    return vec3f(1.)-motion.x*vec3f(.72,.56,.8);
+}
+fn cardiac_position(p:vec3f,a:vec3f,motion:vec2f)->vec3f {
+    return a+twist_axis(p-a,motion.y)*strain(motion);
+}
 @vertex fn organ(i:Vertex)->Out{
     let mat=round(i.p.w);
     let id=round(i.attrs.x);
     var p=i.p.xyz;
     let a=i.anchor.xyz;
+    var normal=i.n;
     if imported(mat) {
-        if mat==16. {
-            // The GLB has no rig. Deform the valve regions locally while
-            // keeping continuity with the surrounding tissue.
+        if mat==16. && i.anchor.w>0. {
+            // Taper displacement at the annulus and cord insertions. Only
+            // collagenous tissue near a valve participates in cusp motion.
             for(var j=4u;j<8u;j++){
                 let valve=frame.landmarks[j];
                 let d=p-valve.xyz;
-                let influence=1.-smoothstep(.12,1.35,length(d)/valve.w);
-                let opening=select(frame.beat.w,frame.beat.z,j>=6u);
-                p+=vec3f(d.x*.48,select(-.24,.17,j>=6u),-.15)*influence*opening;
+                let outlet=j>=6u;
+                let r=length(d*vec3f(1.,.86,.8))/valve.w;
+                let free_edge=1.-smoothstep(.20,1.48,r);
+                let opening=select(frame.beat.w,frame.beat.z,outlet);
+                let lift=select(-.29,.19,outlet);
+                p+=vec3f(d.x*.39,lift,-.10)*i.anchor.w*free_edge*opening;
             }
         }
-        let vent=1.-smoothstep(-1.8,1.3,p.y);
-        let weight=1.-smoothstep(0.,3.8,p.y);
-        let shortening=weight*mix(frame.beat.x,frame.beat.y,vent);
-        let twist=shortening*vent*.55;
-        let d=p-a;
-        let radial=mat2x2f(cos(twist),sin(twist),-sin(twist),cos(twist))*d.xz;
-        p=a+vec3f(radial.x*(1.-shortening*.72),d.y*(1.-shortening*.56),radial.y*(1.-shortening*.8));
+        let motion=contraction(p);
+        p=cardiac_position(p,a,motion);
+        normal=vec4f(normalize(twist_axis(i.n.xyz,motion.y)/strain(motion)),i.n.w);
     }
     if vessel(mat) {
         // Illustrative arterial distension during ventricular ejection.
@@ -78,7 +96,7 @@ fn vessel(mat:f32)->bool{return mat>=13. && mat<=15.;}
     if !visible(i.attrs.y) {clip=vec4f(2.,2.,2.,1.);}
     // A branch patch may span multiple named structures. Interpolate the
     // selection mask, since interpolating IDs can select unrelated anatomy.
-    return Out(clip,vec4f(p,mat),i.n,i.attrs,select(0.,1.,id==frame.view.y),i.anchor.w);
+    return Out(clip,vec4f(p,mat),normal,i.attrs,select(0.,1.,id==frame.view.y),i.anchor.w);
 }
 fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
     let v=vec3f(p.x,cos(ax)*p.y-sin(ax)*p.z,sin(ax)*p.y+cos(ax)*p.z);
@@ -120,7 +138,8 @@ fn rotate(p:vec3f,ax:f32,ay:f32)->vec3f {
             center=mix(ventricle,inlet,clamp((pos.y-low)/(mid-low),0.,1.));
             if pos.y>mid { center=mix(inlet,atrium,clamp((pos.y-mid)/(top-mid),0.,1.)); }
         }
-        p=center+vec3f(0.,0.,.22)+(p-pos.xyz)*.77;
+        p=cardiac_position(center,vec3f(.6,.25,.35),contraction(center))
+            +vec3f(0.,0.,.22)+(p-pos.xyz)*.77;
     }
     var clip=frame.vp*vec4f(p,1.);
     let thin=index!=0u && pos.w>.13 && hash(vec2f(k0,9.))<.64;
@@ -173,16 +192,31 @@ fn visible_wall(i:Out,front:bool)->bool {
     var gloss=.39;
     let grain=hash(floor(p.xy*80.)+floor(p.z*25.));
     if imported(mat) {
-        // A dedicated section removes only the anterior exterior. The home
-        // view keeps its opaque 800K shell; interior tissue is a separate draw.
-        if mat==12. && frame.options.y>0. && p.z>.6 && p.y<3.2 {discard;}
         base=textureSampleLevel(heart_color,heart_sampler,uv,0.).rgb;
         let roughness=textureSampleLevel(heart_surface,heart_sampler,uv,0.).g;
         gloss=.32*(1.-roughness*.72);
-        if frame.options.y>0. && frame.view.y<8. {
-            let selected=frame.landmarks[u32(frame.view.y)];
-            let emphasis=1.-smoothstep(.25,1.18,distance(p,selected.xyz)/selected.w);
-            base+=vec3f(.03,.30,.26)*emphasis;
+        if mat==16. {
+            // Color maps contain display-encoded values. Warm muscle, keep
+            // the pale collagen detail and tint the shadow in deep recesses.
+            let muscle=smoothstep(.04,.33,base.r-base.g)*(1.-i.radius);
+            let tint=mix(vec3f(.99,.97,.94),vec3f(.92,.70,.73),muscle);
+            let ambient=clamp(o,0.,1.);
+            let soft_shadow=mix(vec3f(.34,.16,.17),vec3f(1.),ambient);
+            let wrap=clamp((ndl+.32)/1.32,0.,1.);
+            let diffuse=.33+.56*wrap+.17*abs(dot(n,v));
+            // Broad sheen and a narrow, roughness-dependent wet highlight.
+            // Suppress both on occluded surfaces to avoid glowing recesses.
+            let half_dot=max(0.,dot(n,normalize(l+v)));
+            let wet=pow(half_dot,mix(155.,52.,roughness));
+            let shine=.075*spec+(.34-.18*roughness)*wet+.065*rim;
+            var tissue=base*tint*diffuse*soft_shadow+ambient*ambient*shine;
+            if frame.options.y>0. && frame.view.y<8. {
+                let selected=frame.landmarks[u32(frame.view.y)];
+                let center=cardiac_position(selected.xyz,vec3f(.6,.25,.35),contraction(selected.xyz));
+                let emphasis=1.-smoothstep(.25,1.18,distance(p,center)/selected.w);
+                tissue+=vec3f(.045,.076,.059)*emphasis;
+            }
+            return vec4f(tissue,1.);
         }
     }else if mat==0. || vessel(mat) {
         if !visible_wall(i,front) {discard;}

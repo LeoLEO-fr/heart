@@ -43,9 +43,12 @@ impl Geometry {
         }
     }
     fn draw(&self, pass: &mut RenderPass<'_>, instances: u32) {
+        self.draw_indices(pass, self.count, instances);
+    }
+    fn draw_indices(&self, pass: &mut RenderPass<'_>, count: u32, instances: u32) {
         pass.set_vertex_buffer(0, self.v.slice(..));
         pass.set_index_buffer(self.i.slice(..), IndexFormat::Uint32);
-        pass.draw_indexed(0..self.count, 0, 0..instances);
+        pass.draw_indexed(0..count, 0, 0..instances);
     }
 }
 fn pipeline(
@@ -127,7 +130,6 @@ fn pipeline(
 }
 
 struct Model {
-    cutaway: bool,
     level: Realism,
     group: BindGroup,
     heart: Geometry,
@@ -137,6 +139,7 @@ struct Model {
 struct Interior {
     group: BindGroup,
     geometry: Geometry,
+    fitted_indices: u32,
 }
 fn material_group(
     d: &Device,
@@ -184,19 +187,15 @@ impl Model {
         bindings: &BindGroupLayout,
         a: &anatomy::Atlas,
         level: Realism,
-        cutaway: bool,
     ) -> Self {
-        // Every imported view uses the same complete exterior. A section clips
-        // that shell and reveals the separately fitted internal tissue.
-        let (mesh, textures) = crate::exterior::load(d, q, a, level, false);
+        let (mesh, textures) = crate::exterior::load(d, q, a, level);
         let group = material_group(d, frame, bindings, &textures);
         let high = level == Realism::High;
         Self {
-            cutaway,
             level,
             group,
             heart: Geometry::new(d, mesh),
-            overview: (high && !cutaway).then(|| Geometry::new(d, crate::exterior::overview())),
+            overview: high.then(|| Geometry::new(d, crate::exterior::overview())),
             interior: None,
         }
     }
@@ -209,8 +208,9 @@ impl Model {
         bindings: &BindGroupLayout,
     ) {
         if self.interior.is_none() {
-            let (mesh, textures) = crate::exterior::load_interior(d, q, self.level);
+            let (mesh, fitted_indices, textures) = crate::exterior::load_interior(d, q, self.level);
             self.interior = Some(Interior {
+                fitted_indices,
                 group: material_group(d, frame, bindings, &textures),
                 geometry: Geometry::new(d, mesh),
             });
@@ -439,7 +439,7 @@ impl CallbackTrait for Draw {
     ) -> Vec<CommandBuffer> {
         let g = res.get_mut::<Gpu>().unwrap();
         let cutaway = self.frame.options[1] > 0.;
-        if g.model.as_ref().map(|m| (m.level, m.cutaway)) != Some((self.realism, cutaway)) {
+        if g.model.as_ref().map(|m| m.level) != Some(self.realism) {
             if let Some(previous) = g.model.take()
                 && (previous.level == Realism::High) != (self.realism == Realism::High)
             {
@@ -452,11 +452,9 @@ impl CallbackTrait for Draw {
                 &g.bindings,
                 &g.atlas,
                 self.realism,
-                cutaway,
             ));
             debug!(
                 realism = self.realism.name(),
-                cutaway,
                 retained_bytes = crate::exterior::retained_bytes(),
                 "anatomy model built"
             );
@@ -525,6 +523,7 @@ impl CallbackTrait for Draw {
         let model = g.model.as_ref().expect("prepared anatomy");
         let mode = self.frame.view[0] as usize;
         let micro = mode == 2;
+        let cutaway = self.frame.options[1] > 0.;
         pass.set_pipeline(&g.sky);
         pass.set_bind_group(0, &model.group, &[]);
         pass.draw(0..3, 0..1);
@@ -532,9 +531,8 @@ impl CallbackTrait for Draw {
         if micro {
             g.micro.draw(pass, 1)
         } else if mode == 1 {
-            if model.cutaway {
-                model.heart.draw(pass, 1)
-            } else {
+            // The study mesh includes its own unbroken rim and vessel roots.
+            if !cutaway {
                 g.schematic_shell.draw(pass, 1);
                 g.section.draw(pass, 1)
             }
@@ -551,7 +549,12 @@ impl CallbackTrait for Draw {
             && let Some(interior) = &model.interior
         {
             pass.set_bind_group(0, &interior.group, &[]);
-            interior.geometry.draw(pass, 1);
+            let count = if cutaway {
+                interior.geometry.count
+            } else {
+                interior.fitted_indices.min(interior.geometry.count)
+            };
+            interior.geometry.draw_indices(pass, count, 1);
             // Particles and surrounding anatomy must use the exterior's group.
             pass.set_bind_group(0, &model.group, &[]);
         }
@@ -572,7 +575,7 @@ impl CallbackTrait for Draw {
                 },
             );
         }
-        if !micro && !model.cutaway {
+        if !micro && !cutaway {
             let walls = g.vessels[usize::from(self.detail)]
                 .as_ref()
                 .expect("prepared vessels");

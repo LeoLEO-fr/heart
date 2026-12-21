@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +11,8 @@ import threading
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
+
+RECIPE = json.loads((Path(__file__).resolve().parents[2] / "app/assets/interior.json").read_text())
 
 # Observe real draws, including the number of instances submitted by the GPU
 # callback. No fake clock, graphics context or test-only application hooks.
@@ -24,7 +27,7 @@ gl.drawElementsInstanced = function(mode, count, type, offset, instances) {
         stats.micro = instances === 132;
     }
     if (count === 800000 * 3) stats.high = true;
-    if (count === 285685 * 3) stats.interior = true;
+    if (count === recipe.closed_triangles.interior * 3) stats.interior = true;
     return result;
 };
 """
@@ -38,7 +41,7 @@ def exercise(browser, url, target):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("request", lambda r: downloads.append(r.url) if r.url.endswith(".glb") else None)
-    page.add_init_script(OBSERVE)
+    page.add_init_script(f"const recipe = {json.dumps(RECIPE)};\n" + OBSERVE)
     page.goto(url)
     page.wait_for_function("stats.frames >= 2")
     assert page.locator("main").is_hidden()

@@ -17,6 +17,16 @@ impl Pose {
             pitch: 0.,
         }
     }
+    #[cfg(test)]
+    pub fn looking_at(eye: Vec3, center: Vec3) -> Self {
+        let delta = eye - center;
+        Self {
+            center,
+            distance: delta.length(),
+            yaw: delta.x.atan2(delta.z),
+            pitch: -delta.normalize().y.asin(),
+        }
+    }
     fn rotation(self) -> Quat {
         Quat::from_rotation_y(self.yaw) * Quat::from_rotation_x(self.pitch)
     }

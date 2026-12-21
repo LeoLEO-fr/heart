@@ -487,11 +487,14 @@ impl Atlas {
         } else {
             Realism::High
         };
-        self.camera = Camera::new(if name == "composite-inside" {
-            let chamber = glam::Vec3::from_slice(&crate::exterior::LANDMARKS[an::LV]);
-            Pose::front(chamber - glam::Vec3::Z * 0.4, 0.4)
-        } else {
-            Pose::front(v(0.6, 0.6, 0.), 29.)
+        self.camera = Camera::new(match name {
+            "composite-near-shell" | "composite-near" => Pose::front(v(0.6, -1., 0.), 10.),
+            "composite-inside-shell" | "composite-inside" => {
+                Pose::looking_at(v(2.36, -3.29, 3.08), v(2.96, -1.32, 0.53))
+            }
+            "composite-section-mitral" => Pose::front(v(2.99, -1.47, 1.1), 5.85),
+            "composite-section-tricuspid" => Pose::front(v(-1.39, -1.72, 1.1), 6.4),
+            _ => Pose::front(v(0.6, 0., 0.), 25.),
         });
         self.sim.paused = true;
         self.sim.beat.phase = if name == "composite-systole" {

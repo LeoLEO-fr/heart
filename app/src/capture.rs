@@ -106,11 +106,15 @@ fn capture() {
     let screens: &[&str] = if composite {
         &[
             "composite-closed",
-            "composite-section-shell",
-            "composite-section-high",
-            "composite-section-medium",
+            "composite-near-shell",
+            "composite-near",
+            "composite-inside-shell",
             "composite-inside",
+            "composite-section-high",
+            "composite-section-mitral",
+            "composite-section-tricuspid",
             "composite-systole",
+            "composite-section-medium",
         ]
     } else if joints {
         &[
@@ -234,7 +238,7 @@ fn capture() {
                 .callback_resources
                 .get_mut::<crate::renderer::Gpu>()
                 .unwrap()
-                .capture_interior_visible(*name != "composite-section-shell");
+                .capture_interior_visible(!name.ends_with("-shell"));
         }
         {
             let mut pass = enc
@@ -302,11 +306,14 @@ fn capture() {
             if name.starts_with("shoulder-") {
                 check_shoulder(&pixels, w, h);
             }
-            if *name == "composite-section-shell" {
+            if name.ends_with("-shell") || *name == "composite-section-high" {
                 shell_pixels = pixels.to_vec();
-            } else if *name == "composite-section-high" {
-                // Same section, camera and phase, with only the internal draw
-                // enabled: loading a buffer without rendering it must fail.
+            } else if matches!(
+                *name,
+                "composite-near" | "composite-inside" | "composite-systole"
+            ) {
+                // Compare the same camera with the internal layer enabled and
+                // disabled. Also check that contraction visibly changes the section.
                 let changed = pixels
                     .as_chunks::<4>()
                     .0
@@ -319,10 +326,17 @@ fn capture() {
                             .any(|(&a, &b)| a.abs_diff(b) > 20)
                     })
                     .count();
-                assert!(
-                    changed > (w * h / 100) as usize,
-                    "section did not reveal internal tissue"
-                );
+                if *name == "composite-near" {
+                    assert!(
+                        changed < (w * h / 10000) as usize,
+                        "exposed tissue on the intact heart ({changed} pixels)"
+                    );
+                } else {
+                    assert!(
+                        changed > (w * h / 100) as usize,
+                        "missing tissue or motion in {name} ({changed} pixels)"
+                    );
+                }
             }
             let out = std::fs::File::create(format!(
                 "../target/{name}{}.png",
